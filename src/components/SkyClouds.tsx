@@ -1,6 +1,22 @@
 import { finishSky } from "../lib/warmup";
-import { lazy, Suspense, useEffect, useState } from "react";
-const CloudCanvas = lazy(() => import("./CloudCanvas"));
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+const CloudCanvas = lazy(async () => {
+  try {
+    const { loadCloudCanvas } = await import("./CloudCanvas");
+    return { default: await loadCloudCanvas() };
+  } catch {
+    finishSky();
+    return { default: () => <></> };
+  }
+});
+
+// Keep the CSS sky and the rest of the page if a chunk or texture fails.
+class SkyFallback extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { finishSky(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 export function SkyClouds() {
   const [enabled, setEnabled] = useState(false);
@@ -41,9 +57,11 @@ export function SkyClouds() {
   return (
     <div className="sky" aria-hidden="true">
       {enabled && (
-        <Suspense fallback={null}>
-          <CloudCanvas />
-        </Suspense>
+        <SkyFallback>
+          <Suspense fallback={null}>
+            <CloudCanvas />
+          </Suspense>
+        </SkyFallback>
       )}
     </div>
   );

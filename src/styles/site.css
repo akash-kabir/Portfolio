@@ -1126,7 +1126,7 @@ button:focus-visible,
     height: var(--small-height);
   }
   .sky, .paper-viewport, #work-gl, #contact-orb, #contact-sky,
-  .contact, .title-panel.panel, #root::after, .preloader {
+  .contact, .title-panel.panel, #root::after {
     position: fixed;
     inset: 0 auto auto 0;
     width: 100%;
@@ -1201,20 +1201,6 @@ button:focus-visible,
 
 .panel {
   contain: layout paint;
-}
-.preloader {
-  position: fixed;
-  inset: 0;
-  background: var(--sky-top);
-  z-index: 9990;
-  transition:
-    opacity 0.4s,
-    visibility 0s 0.4s;
-}
-.preloader.ready {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
 }
 .warming .paper-reveal {
   opacity: 0.001;

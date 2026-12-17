@@ -1,5 +1,5 @@
 import { butterflyField, readGlyph, type Perch } from "../lib/butterflies";
-import { prepareGarden } from "../lib/warmup";
+import { prepareGarden, warmupState } from "../lib/warmup";
 import { layoutEvent, viewport } from "../lib/viewport";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
@@ -26,6 +26,7 @@ export function VineGarden({ children }: { children: ReactNode }) {
     const shifts = [0,0];
     const measure = import.meta.env.DEV && new URLSearchParams(location.search).has("perf");
     const state = {g:0, target:0};
+    panel.dataset.gardenReady = "false";
     let tree: ReturnType<typeof createGarden>;
     let pieces: ReturnType<typeof assignPieces> = [];
     let letters: ReturnType<typeof measureLetter>[] = [];
@@ -37,7 +38,7 @@ export function VineGarden({ children }: { children: ReactNode }) {
     let left = 0, top = 0, width = 0, height = 0, fullClear = true;
     let alive = true, ready = false, dirty = true, painted = false;
     let nextDraw = 0, windT = 0, resizeTimer = 0;
-    let peel = 0, growStarted = false, dt = 0;
+    let peel = 0, titleVisible = false, dt = 0;
     const dev = window as Window & { __garden?: object };
     if(import.meta.env.DEV) {
       dev.__garden = Object.freeze({
@@ -190,23 +191,30 @@ export function VineGarden({ children }: { children: ReactNode }) {
       }
       const changed = dirty;
       dirty = false;
-      if (!state.g && !state.target && !painted && !bugs.count) return;
+      if (!atlas) return;
       const previousGrowth = state.g;
-      // Native scrolling can enter the peel a pixel after the title settles.
-      // Only the pinned desktop timeline has a dedicated bloom interval.
-      if (reduce || (!viewport.isTouch && peel > 0)) state.g = state.target;
-      else if (!state.target) state.g = Math.max(0, state.g - dt / 1.5);
-      else if (viewport.isTouch || growStarted) state.g = Math.min(1, state.g + dt / 3.2);
+      // The title is fixed, so its viewport rect stays put even after the letters leave.
+      // Freeze only growth, leaving the peel and butterfly clocks independent.
+      if (reduce) state.g = 1;
+      else if (titleVisible && warmupState.revealed) {
+        // Retract within the shorter trip back through the heading.
+        const step = state.target > state.g ? dt / 2.5 : dt;
+        state.g += Math.max(-step, Math.min(step, state.target - state.g));
+      }
+      if (state.g < 1 && previousGrowth === 1) panel.dataset.gardenReady = "false";
+      if (!titleVisible && !painted && !bugs.count) return;
 
       const scheduled = t >= nextDraw;
       if (scheduled) nextDraw = (t - nextDraw < 1 / 30 ? nextDraw : t) + 1 / 30;
-      if (peel === 1 || !state.g) {
+      if (!titleVisible || !state.g) {
         if (painted) clear();
         painted = false;
       } else if ((!reduce && (peeling || scheduled)) || !painted ||
           (changed && (reduce || (peel === 0 && shifts[1] === 0))) || (reduce && state.g !== previousGrowth)) {
         const start = performance.now();
         render();
+        if (state.g === 1 && panel.dataset.gardenReady !== "true")
+          panel.dataset.gardenReady = "true";
         const duration = performance.now() - start;
         if (!reduce && state.g === 1)
           gardenQuality.sample(duration, Math.min(.05, t - lastDraw));
@@ -229,10 +237,14 @@ export function VineGarden({ children }: { children: ReactNode }) {
       const q = Number(panel.dataset.slide ?? 0);
       peel = clamp(Number(panel.dataset.exit ?? 0));
       words.forEach((word, row) => { shifts[row] = Number(word.dataset.shift ?? 0); });
-      if (peel > 0 || q >= .95) state.target = 1;
-      else if (q < .85) state.target = 0;
-      if (!state.target) growStarted = false;
-      else if (q >= 1 || state.g > 0 || peel > 0) growStarted = true;
+      titleVisible = q > 0 && peel < 1;
+      // Rewinding past the entire entrance starts a fresh visit. On the work
+      // side, keep partial growth frozen for the return trip.
+      if (q === 0 && !motion.matches) {
+        state.g = 0;
+        if (atlas) panel.dataset.gardenReady = "false";
+      }
+      state.target = q >= 1 && panel.dataset.reversing !== "true" ? 1 : 0;
       dirty = true;
     }
     gsap.ticker.add(tick);
@@ -246,6 +258,12 @@ export function VineGarden({ children }: { children: ReactNode }) {
       }
       atlas = result;
       if (viewport.w !== warmWidth || viewport.h !== warmHeight) refresh();
+      ready = true;
+      sync();
+    }, () => {
+      // Keep the title and its exit usable if sprite decoding fails.
+      if (!alive) return;
+      panel.dataset.gardenReady = "true";
       ready = true;
       sync();
     });

@@ -1,5 +1,4 @@
-import { fontsReady, warmup, warmupState, reveal } from "./lib/warmup";
-import { Preloader } from "./components/Preloader";
+import { fontsReady, warmup, warmupState } from "./lib/warmup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -35,9 +34,6 @@ function App() {
     paintCursor();
   }, []);
   const { go, engine, workCards } = useLenis(update);
-  useEffect(() => {
-    void warmup();
-  }, []);
   function navigate(i: number) {
     go(i);
     history.replaceState(null, "", "#" + panels[i]);
@@ -53,13 +49,40 @@ function App() {
         go(index, true);
       });
     }
-    if (document.readyState === "complete") alignHash();
-    else window.addEventListener("load", alignHash, { once: true });
+    // The pinned track is mounted too late for native scroll restoration on reload.
+    // Remember only the settled title, without changing the URL or adding history.
+    const pinKey = "portfolio:selected-pin";
+    function rememberTitle() {
+      const panel = document.querySelector<HTMLElement>(".title-panel");
+      const pinned = panel?.dataset.slide === "1" && panel.dataset.exit === "0";
+      try {
+        if (pinned) sessionStorage.setItem(pinKey, JSON.stringify({
+          url: location.href, y: scrollY, w: innerWidth, h: innerHeight,
+        }));
+        else sessionStorage.removeItem(pinKey);
+      } catch { /* Private browsing can disable storage. */ }
+    }
+    window.addEventListener("pagehide", rememberTitle);
+    void warmup(() => {
+      const index = panels.indexOf(location.hash.slice(1));
+      engine.current?.resize();
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+      let pin;
+      try {
+        pin = JSON.parse(sessionStorage.getItem(pinKey) ?? "null");
+        sessionStorage.removeItem(pinKey);
+      } catch { /* Fall back to normal hash navigation. */ }
+      if (navigation?.type === "reload" && pin?.url === location.href && Number.isFinite(pin.y)) {
+        if (pin.w === innerWidth && pin.h === innerHeight)
+          engine.current?.scrollTo(pin.y, { immediate: true, force: true });
+        else go(panels.indexOf("selected"), true);
+      } else if (index >= 0) go(index, true);
+    });
     window.addEventListener("hashchange", alignHash);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("load", alignHash);
       window.removeEventListener("hashchange", alignHash);
+      window.removeEventListener("pagehide", rememberTitle);
     };
   }, []);
   function toggle(p: Project | null) {
@@ -106,7 +129,6 @@ function App() {
         paintCursor();
       }}
     >
-      <Preloader />
       <SkyClouds />
       <PaperReveal />
       <ProjectTitle />
@@ -132,8 +154,7 @@ function App() {
     </div>
   );
 }
-setTimeout(reveal, 1500);
-void fontsReady.finally(() =>
+void fontsReady.then(() =>
   createRoot(document.getElementById("root")!).render(<App />),
 );
 

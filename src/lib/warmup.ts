@@ -4,28 +4,59 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { projects } from "../data/projects";
 import { measureLabels } from "../components/Cursor";
 export const warmupState = {
-  progress: 0,
   siteReady: false,
   revealed: false,
   priming: false,
 };
-export const preparations: Promise<unknown>[] = [];
+const preparations: Promise<unknown>[] = [];
 export const startup = new EventTarget();
 export let finishSky: () => void;
 const skyReady = new Promise<void>((resolve) => {
   finishSky = resolve;
 });
-export function reveal() {
-  if (warmupState.revealed) return;
-  warmupState.revealed = true;
-  document.documentElement.classList.remove("warming");
-  startup.dispatchEvent(new Event("change"));
+const loader = document.querySelector<HTMLElement>(".preloader")!;
+const digits = loader.querySelectorAll<HTMLElement>(".load-count i");
+const duration = 2000;
+const started = performance.now();
+const deadline = started + duration;
+
+// Step through fixed-width glyphs on the compositor while the main thread prepares the scene.
+digits.forEach((strip, index) => {
+  strip.textContent = (index === 0 ? "01" : "01234567890").split("").join("\n");
+  const cycles = index === 2 ? 10 : 1;
+  strip.style.animation = index === 0
+    ? `count-hundreds ${duration}ms steps(1) forwards`
+    : `count-digits ${duration / cycles}ms steps(10) ${cycles} forwards`;
+});
+
+const animations = loader.getAnimations({ subtree: true });
+for (const animation of animations) animation.startTime = started;
+const countdown = new Promise<void>(resolve => {
+  function tick(now: number) {
+    const percent = Math.floor(100 * Math.min(1, Math.max(0, (now - started) / duration)));
+    loader.setAttribute("aria-valuenow", String(percent));
+    if (now >= deadline) {
+      for (const animation of animations) animation.finish();
+      resolve();
+    } else requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+});
+
+function within(task: Promise<unknown>, ms: number) {
+  let timer: number;
+  const timeout = new Promise<boolean>(resolve => {
+    timer = window.setTimeout(() => resolve(false), ms);
+  });
+  return Promise.race([task.then(() => true), timeout]).finally(() => clearTimeout(timer));
 }
-export const fontsReady = Promise.all([
+
+const fonts = Promise.allSettled([
   document.fonts.load("16px Geist"),
   document.fonts.load("32px Instrument"),
   document.fonts.load("italic 32px Instrument"),
-]).then(() => document.fonts.ready);
+]);
+export const fontsReady = within(fonts, 1200);
 let run: Promise<void> | undefined;
 export const idle = () =>
   new Promise<void>((done) => {
@@ -45,49 +76,47 @@ export function prepareWork(prepare: () => Promise<void>) {
   else startWork = prepare;
 }
 
-export function warmup() {
-  return (run ??= (async () => {
-    await fontsReady;
-    measureLabels(projects.map(project => project.title));
+async function prepare() {
+  // Allow the title's layout effect to register its atlas before taking the snapshot.
+  await fontsReady;
+  measureLabels(projects.map(project => project.title));
+  ScrollTrigger.refresh();
+  const tasks = preparations.splice(0);
+  tasks.push(skyReady, idle().then(bakeContact));
+  if (startWork) tasks.push(startWork());
+  startWork = undefined;
+  // Decode the actual card elements. The sky renderer owns its GPU textures.
+  for (const img of document.querySelectorAll<HTMLImageElement>(".project-frame img")) {
+    tasks.push(img.decode());
+  }
+  for (const src of ["/sky.webp", "/grain.webp"]) {
+    const img = new Image();
+    img.src = src;
+    tasks.push(img.decode());
+  }
+  await Promise.allSettled(tasks);
+  warmupState.siteReady = true;
+}
+
+async function start(position: () => void) {
+  try {
+    await within(prepare(), deadline - performance.now());
     ScrollTrigger.refresh();
-    warmupState.progress = 0.2;
-    preparations.push(bakeContact());
-    if (startWork) preparations.push(startWork());
-    startWork = undefined;
-    const sources = new Set(
-      [
-        "/sky.webp",
-        "/cloud.webp",
-        "/sky-bank.webp",
-        "/sky-distance.webp",
-        "/grain.webp",
-        ...projects.map((p) => p.poster ?? p.cover),
-        ...Array.from(document.images, (img) => img.currentSrc || img.src),
-      ].filter(Boolean),
-    );
-    await Promise.allSettled(
-      [...sources].map((src) => {
-        const img = new Image();
-        img.src = src;
-        return img.decode();
-      }),
-    );
-    warmupState.progress = 0.55;
-    await Promise.allSettled([skyReady, ...preparations]);
-    await idle();
-    warmupState.progress = 0.85;
-    if (!warmupState.revealed) {
-      warmupState.priming = true;
-      try {
-        startup.dispatchEvent(new Event("prime"));
-      } finally {
-        warmupState.priming = false;
-      }
-    }
-    ScrollTrigger.refresh();
-    warmupState.progress = 1;
-    warmupState.siteReady = true;
-    reveal();
-    startup.dispatchEvent(new Event("change"));
-  })());
+    position();
+    ScrollTrigger.update();
+    warmupState.priming = true;
+    startup.dispatchEvent(new Event("prime"));
+    warmupState.priming = false;
+    await countdown;
+  } finally {
+    warmupState.priming = false;
+    warmupState.revealed = true;
+    document.documentElement.classList.remove("warming");
+    document.getElementById("root")!.inert = false;
+    loader.setAttribute("aria-hidden", "true");
+  }
+}
+
+export function warmup(position: () => void) {
+  return run ??= start(position);
 }

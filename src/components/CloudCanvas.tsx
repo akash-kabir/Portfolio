@@ -3,7 +3,6 @@ import { viewport } from "../lib/viewport";
 import gsap from "gsap";
 import { finishSky, warmupState } from "../lib/warmup";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useTexture } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   InstancedMesh,
@@ -11,6 +10,8 @@ import {
   Vector2,
   InstancedBufferAttribute,
   PlaneGeometry,
+  TextureLoader,
+  type Texture,
 } from "three";
 import { skyState } from "../lib/skyState";
 import plateFragment from "../shaders/skyPlate.frag?raw";
@@ -32,14 +33,10 @@ const spriteVertex = `
  void main(){vUv=uv;vOpacity=cloudData.y;vec4 p=instanceMatrix*vec4(position,1.);
  p.x+=.1*(sin(time*.07+cloudData.x)-sin(cloudData.x));gl_Position=projectionMatrix*modelViewMatrix*p;}`;
 
-function Field() {
+function Field({ maps }: { maps: Texture[] }) {
   const { size, camera, gl, setDpr, scene, advance } = useThree(),
     aspect = size.width / size.height;
-  const [cloudMap, bankMap, distanceMap] = useTexture([
-    "/cloud.webp",
-    "/sky-bank.webp",
-    "/sky-distance.webp",
-  ]);
+  const [cloudMap, bankMap, distanceMap] = maps;
   const lastInput = useRef(0);
   const spriteMesh = useRef<InstancedMesh>(null),
     progress = useRef(skyState.progress);
@@ -306,7 +303,17 @@ function Field() {
     </>
   );
 }
-export default function CloudCanvas() {
+export async function loadCloudCanvas() {
+  const loader = new TextureLoader();
+  const maps = await Promise.all(
+    ["/cloud.webp", "/sky-bank.webp", "/sky-distance.webp"].map(src => loader.loadAsync(src)),
+  );
+  return function CloudCanvas() {
+    return <SkyCanvas maps={maps} />;
+  };
+}
+
+function SkyCanvas({ maps }: { maps: Texture[] }) {
   return (
     <Canvas
       gl={{ alpha: true, antialias: false, powerPreference: "low-power" }}
@@ -314,7 +321,7 @@ export default function CloudCanvas() {
       frameloop="never"
       camera={{ position: [0, 0, 5], fov: 48 }}
     >
-      <Field />
+      <Field maps={maps} />
     </Canvas>
   );
 }
