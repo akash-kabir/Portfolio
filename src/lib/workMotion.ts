@@ -7,11 +7,16 @@ import { cardPointer, clearLabel, setLabel } from "../components/Cursor";
 import { pointer } from "../hooks/useMouse";
 
 export const WORK_START_AT_PEEL = .30;
+export const MOBILE_WORK_INSET = .08;
 const STIFFNESS = 120;
 const DAMPING = 2 * .9 * Math.sqrt(STIFFNESS);
 const PARALLAX_LERP = .08;
 const HOVER_ZOOM = 1.08;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
+
+export function workArrival(peel: number) {
+  return clamp((peel - WORK_START_AT_PEEL) / (1 - WORK_START_AT_PEEL), 0, 1);
+}
 
 function makeCard(button: HTMLElement, index: number) {
   return {
@@ -21,7 +26,7 @@ function makeCard(button: HTMLElement, index: number) {
     parallax: 0,
     left: 0, top: 0, w: 0, h: 0,
     x: NaN, y: NaN, rawX: NaN, shift: NaN, shiftY: NaN, vx: 0,
-    zoom: 1, opacity: 1, s: 0, sv: 0,
+    zoom: 1, opacity: 1, dim: 0, s: 0, sv: 0,
   };
 }
 
@@ -103,7 +108,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
     const gap = Math.max(10, .026 * vw);
     const padY = Math.max(captionHeight + 16, .12 * vh), padX = .06 * vw;
     const origin = gallery.getBoundingClientRect().top + scrollY;
-    let next = .08 * vh;
+    let next = MOBILE_WORK_INSET * vh;
     gallery.style.setProperty("--caption-gap", gap + "px");
     for (const [i, card] of cards.entries()) {
       const style = card.button.style;
@@ -112,8 +117,6 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       card.w = Math.min(.88, fraction) * vw * (vw >= 768 ? .6 : 1);
       card.h = card.w * b / a;
       card.left = i % 2 ? vw - padX - card.w : padX;
-      // Every entrance slides horizontally, so reserve the entire vertical
-      // interval even if the final X positions happen to be disjoint.
       card.top = origin + next;
       style.transform = "";
       style.setProperty("--work-x", card.left + "px");
@@ -122,7 +125,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       style.setProperty("--work-h", card.h + "px");
       next += card.h + gap + captionHeight + padY;
     }
-    const height = cards.length ? next - padY + .08 * vh : 0;
+    const height = cards.length ? next - padY + MOBILE_WORK_INSET * vh : 0;
     gallery.style.height = height + "px";
     mobileEnd = origin + height - vh;
     if (import.meta.env.DEV) assertCaptions(cards);
@@ -211,7 +214,11 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
   function tick(_time: number, elapsedMs: number, x: number, peel: number) {
     if (document.hidden) return;
     const active = !!gl?.ready && peel >= .25;
-    const scroll = desktop ? (x - 2) * vw : scrollY;
+    // The gallery uses the large viewport. Start at the visible bottom even
+    // with browser controls open, then meet the normal layout at #work.
+    const inset = !desktop && vh > vw && peel > 0 && peel < 1
+      ? Math.max(0, vh - innerHeight) * (1 - workArrival(peel)) : 0;
+    const scroll = desktop ? (x - 2) * vw : scrollY + inset;
     const moved = scroll !== lastScroll;
     const resized = active && gl!.resize(vw, vh, dpr);
     if (pointed && (pointerX !== pointer.x || pointerY !== pointer.y)) {
@@ -230,11 +237,14 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       const baseY = desktop ? card.top : card.top - scroll;
       if (desktop) {
         card.rawX = baseX + parallaxX(baseX, card.w, card.parallax, vw);
+      } else if (vh > vw) {
+        // Portrait cards enter from below with the native vertical scroll.
+        card.rawX = card.left;
       } else {
         const start = card.top - vh;
         const span = Math.max(1, Math.min(.28 * vh, mobileEnd - start));
         const fraction = card === cards[0]
-          ? clamp((peel - WORK_START_AT_PEEL) / (1 - WORK_START_AT_PEEL), 0, 1)
+          ? workArrival(peel)
           : clamp((scroll - start) / span, 0, 1);
         card.rawX = card.left + (vw - card.left) * (1 - fraction);
       }
@@ -244,16 +254,19 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
         baseY < vh + card.w && baseY + card.h > -card.w;
       if (near) nearby = true;
       const zoom = pointed === card ? HOVER_ZOOM : hovered === card && !selected ? 1.06 : 1;
-      const opacity = selected === card ? 0 : hovered && hovered !== card && !selected ? .6 : 1;
+      const opacity = selected === card ? 0 : 1;
+      const dim = hovered && hovered !== card && !selected ? .4 : 0;
       if (active && near) {
         bend(card, dt, vw);
         card.zoom = follow(card.zoom, zoom, ease);
         card.opacity = follow(card.opacity, opacity, ease);
-        if (card.s || card.sv || card.zoom !== zoom || card.opacity !== opacity) changing = true;
+        card.dim = follow(card.dim, dim, ease);
+        if (card.s || card.sv || card.zoom !== zoom || card.opacity !== opacity || card.dim !== dim) changing = true;
       } else {
         card.s = card.sv = 0;
         card.zoom = zoom;
         card.opacity = opacity;
+        card.dim = dim;
       }
       const snap = !moved && !card.s && !card.sv;
       card.x = snap ? Math.round(card.rawX * dpr) / dpr : card.rawX;
@@ -270,7 +283,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       } else {
         card.px = card.py = 0;
       }
-      const shift = card.x - baseX, shiftY = card.y - baseY;
+      const shift = card.x - baseX, shiftY = card.y - baseY - inset;
       if (Math.abs(shift - card.shift) > .0001 || shiftY !== card.shiftY || !Number.isFinite(card.shift)) {
         card.button.style.transform = `translate3d(${shift}px,${shiftY}px,0)`;
         card.shift = shift;

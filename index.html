@@ -2,6 +2,20 @@
 <html lang="en" class="warming">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Decide before first paint so a refresh never flashes the counter.
+      history.scrollRestoration = "manual";
+      const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+      if (reload && location.hash) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      }
+      let skipLoader = reload;
+      try {
+        skipLoader ||= sessionStorage.getItem("portfolio:visited") === "1";
+        sessionStorage.setItem("portfolio:visited", "1");
+      } catch { /* Reload detection still works without storage. */ }
+      if (skipLoader) document.documentElement.classList.add("skip-loader");
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Mirza Akash Kabir — Software Engineer</title>
     <meta
@@ -41,6 +55,8 @@
     <style>
       .warming {
         overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
         background: #0a8fd8;
       }
       .warming body {
@@ -93,7 +109,10 @@
         font-size: .55em;
         margin-left: .12em;
       }
-      html:not(.warming) .preloader {
+      .skip-loader .preloader {
+        display: none;
+      }
+      .preloader[aria-hidden="true"] {
         opacity: 0;
         visibility: hidden;
         pointer-events: none;

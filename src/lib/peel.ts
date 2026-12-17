@@ -11,21 +11,28 @@ export function measureLetter(slot: HTMLElement, row: number, shift: number) {
   // The slot stays put while its inner span peels.
   const box = slot.getBoundingClientRect();
   const rank = Number(slot.dataset.order);
+  const x = box.left - shift + box.width / 2;
+  const portrait = viewport.h > viewport.w;
+  const spread = (x - viewport.w / 2) / viewport.w;
   return {
     element: slot.querySelector<HTMLElement>(".title-letter")!,
     row, rank, left: box.left - shift, right: box.right - shift,
-    x: box.left - shift + box.width / 2, y: box.top + box.height / 2,
-    travelX: variation(2 * rank) * .01 * viewport.w,
-    travelY: (row ? 1 : -1) * Math.min(160, Math.max(90, .14 * viewport.h)),
+    x, y: box.top + box.height / 2,
+    // Start Project as Selected fans out, while both words are still legible.
+    portrait,
+    start: portrait ? row * .24 + Math.abs(spread) * .3 : .03 + rank / 15 * .62,
+    travelX: portrait ? spread * viewport.w * .9 : variation(2 * rank) * .01 * viewport.w,
+    travelY: portrait
+      ? -viewport.h * (.15 + variation(2 * rank) * .065)
+      : (row ? 1 : -1) * Math.min(160, Math.max(90, .14 * viewport.h)),
     rotation: variation(2 * rank + 1) * 7 * rad,
   };
 }
 type Letter = ReturnType<typeof measureLetter>;
 
 export function letterXform(letter: Letter, peel: number) {
-  const start = .03 + letter.rank / 15 * .62;
-  const progress = clamp((peel - start) / .35);
-  const lp = 1 - (1 - progress) ** 3; // power2.out
+  const progress = clamp((peel - letter.start) / (letter.portrait ? .62 : .35));
+  const lp = letter.portrait ? progress * (2 - progress) : 1 - (1 - progress) ** 3;
   const fade = clamp(2 * lp - 1);
   return {
     lp, dx: letter.travelX * lp, dy: letter.travelY * lp,

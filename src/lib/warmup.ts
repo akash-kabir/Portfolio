@@ -15,7 +15,8 @@ const skyReady = new Promise<void>((resolve) => {
   finishSky = resolve;
 });
 const loader = document.querySelector<HTMLElement>(".preloader")!;
-const digits = loader.querySelectorAll<HTMLElement>(".load-count i");
+const skipLoader = document.documentElement.classList.contains("skip-loader");
+const digits = skipLoader ? [] : loader.querySelectorAll<HTMLElement>(".load-count i");
 const duration = 2000;
 const started = performance.now();
 const deadline = started + duration;
@@ -31,7 +32,7 @@ digits.forEach((strip, index) => {
 
 const animations = loader.getAnimations({ subtree: true });
 for (const animation of animations) animation.startTime = started;
-const countdown = new Promise<void>(resolve => {
+const countdown = skipLoader ? Promise.resolve() : new Promise<void>(resolve => {
   function tick(now: number) {
     const percent = Math.floor(100 * Math.min(1, Math.max(0, (now - started) / duration)));
     loader.setAttribute("aria-valuenow", String(percent));
@@ -100,7 +101,8 @@ async function prepare() {
 
 async function start(position: () => void) {
   try {
-    await within(prepare(), deadline - performance.now());
+    // Repeat visits still prepare the artwork and GPU in the background.
+    await within(prepare(), skipLoader ? 0 : deadline - performance.now());
     ScrollTrigger.refresh();
     position();
     ScrollTrigger.update();
@@ -108,12 +110,14 @@ async function start(position: () => void) {
     startup.dispatchEvent(new Event("prime"));
     warmupState.priming = false;
     await countdown;
+    loader.setAttribute("aria-hidden", "true");
+    await Promise.allSettled(loader.getAnimations().map(animation => animation.finished));
   } finally {
     warmupState.priming = false;
     warmupState.revealed = true;
     document.documentElement.classList.remove("warming");
     document.getElementById("root")!.inert = false;
-    loader.setAttribute("aria-hidden", "true");
+    loader.remove();
   }
 }
 

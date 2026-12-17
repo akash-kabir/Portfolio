@@ -13,12 +13,16 @@ import { WorkGrid } from "./components/WorkGrid";
 import { ProjectOverlay } from "./components/ProjectOverlay";
 import { ContactReveal } from "./components/ContactReveal";
 import { useLenis, panels } from "./hooks/useLenis";
-import type { Project } from "./data/projects";
+import { projects, type Project } from "./data/projects";
 import "./styles/tokens.css";
 import "./styles/site.css";
 
+const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+const saved = navigation?.type === "reload" ? history.state?.portfolioProject : null;
+const restored = projects.find(p => p.slug === saved?.slug) ?? null;
+
 function App() {
-  const [project, setProject] = useState<Project | null>(null);
+  const [project, setProject] = useState<Project | null>(restored);
   const section = useRef(0),
     face = useRef(""),
     notice = useRef("");
@@ -49,45 +53,33 @@ function App() {
         go(index, true);
       });
     }
-    // The pinned track is mounted too late for native scroll restoration on reload.
-    // Remember only the settled title, without changing the URL or adding history.
-    const pinKey = "portfolio:selected-pin";
-    function rememberTitle() {
-      const panel = document.querySelector<HTMLElement>(".title-panel");
-      const pinned = panel?.dataset.slide === "1" && panel.dataset.exit === "0";
-      try {
-        if (pinned) sessionStorage.setItem(pinKey, JSON.stringify({
-          url: location.href, y: scrollY, w: innerWidth, h: innerHeight,
-        }));
-        else sessionStorage.removeItem(pinKey);
-      } catch { /* Private browsing can disable storage. */ }
-    }
-    window.addEventListener("pagehide", rememberTitle);
     void warmup(() => {
       const index = panels.indexOf(location.hash.slice(1));
       engine.current?.resize();
-      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-      let pin;
-      try {
-        pin = JSON.parse(sessionStorage.getItem(pinKey) ?? "null");
-        sessionStorage.removeItem(pinKey);
-      } catch { /* Fall back to normal hash navigation. */ }
-      if (navigation?.type === "reload" && pin?.url === location.href && Number.isFinite(pin.y)) {
-        if (pin.w === innerWidth && pin.h === innerHeight)
-          engine.current?.scrollTo(pin.y, { immediate: true, force: true });
-        else go(panels.indexOf("selected"), true);
-      } else if (index >= 0) go(index, true);
+      if (restored) {
+        // Restore the gallery behind the new dialog, never its internal scroll.
+        if (saved.width === innerWidth && saved.height === innerHeight && Number.isFinite(saved.y))
+          engine.current?.scrollTo(saved.y, { immediate: true, force: true });
+        else go(panels.indexOf("work"), true);
+        opener.current = document.querySelector(`.project-card[data-slug="${restored.slug}"]`);
+        engine.current?.stop();
+        document.body.style.overflow = "hidden";
+        workCards.current?.overlay(restored.slug);
+      } else go(Math.max(0, index), true);
     });
     window.addEventListener("hashchange", alignHash);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", alignHash);
-      window.removeEventListener("pagehide", rememberTitle);
     };
   }, []);
   function toggle(p: Project | null) {
     if (p) opener.current = document.activeElement as HTMLElement;
     const apply = () => {
+      history.replaceState({
+        ...history.state,
+        portfolioProject: p ? { slug: p.slug, y: scrollY, width: innerWidth, height: innerHeight } : null,
+      }, "");
       if (p) {
         engine.current?.stop();
         document.body.style.overflow = "hidden";

@@ -30,7 +30,7 @@ const fragmentShader = `
   uniform sampler2D uCover;
   uniform vec2 uParallax;
   const float PARALLAX_AMP = 0.03;
-  uniform float uImageAspect, uCardAspect, uZoom, uOpacity;
+  uniform float uImageAspect, uCardAspect, uZoom, uOpacity, uDim;
   varying vec2 vUv;
   void main() {
     vec2 fit = min(vec2(1.0), vec2(uCardAspect/uImageAspect, uImageAspect/uCardAspect));
@@ -40,6 +40,8 @@ const fragmentShader = `
     gl_FragColor = texture2D(uCover, coord);
     gl_FragColor.a *= uOpacity;
     #include <colorspace_fragment>
+    // Dim toward the paper in display space without exposing the peeling title.
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(247.0 / 255.0), uDim);
     #include <premultiplied_alpha_fragment>
   }
 `;
@@ -47,7 +49,7 @@ const fragmentShader = `
 type Sheet = {
   image: HTMLImageElement;
   x: number; y: number; w: number; h: number;
-  s: number; zoom: number; opacity: number;
+  s: number; zoom: number; opacity: number; dim: number;
   px: number; py: number;
 };
 
@@ -143,7 +145,7 @@ export function workGL(cards: Sheet[], onLost: () => void) {
       uniforms: {
         uCover: { value: null }, uImageAspect: { value: 1 }, uCardAspect: { value: 1 },
         uShift: { value: 0 }, uCurvePow: { value: CURVE_POW },
-        uOpacity: { value: 1 }, uZoom: { value: 1 },
+        uOpacity: { value: 1 }, uDim: { value: 0 }, uZoom: { value: 1 },
         uParallax: { value: new Vector2() },
       },
     });
@@ -227,6 +229,7 @@ export function workGL(cards: Sheet[], onLost: () => void) {
       // opposite screen Y, so invert only X for the negative shader offset.
       u.uParallax.value.set(-c.px, c.py);
       u.uOpacity.value = c.opacity;
+      u.uDim.value = c.dim;
     }
     renderer.render(scene, camera);
   }

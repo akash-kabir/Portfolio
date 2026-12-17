@@ -124,6 +124,7 @@ export function ProjectOverlay({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    dialog.scrollTop = 0;
     const disconnect = observeLayout(dialog);
     const stopSkew = mountProjectSkew(dialog);
     return () => {
