@@ -244,7 +244,7 @@ export function VineGarden({ children }: { children: ReactNode }) {
         state.g = 0;
         if (atlas) panel.dataset.gardenReady = "false";
       }
-      state.target = q >= 1 && panel.dataset.reversing !== "true" ? 1 : 0;
+      state.target = q >= 1 ? Number(panel.dataset.growthTarget ?? 1) : 0;
       dirty = true;
     }
     gsap.ticker.add(tick);

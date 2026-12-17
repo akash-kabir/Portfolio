@@ -25,8 +25,19 @@ function measure() {
 export const viewport = { ...measure(), isTouch };
 export const layoutEvent = isTouch ? "viewportlayout" : "resize";
 
-// Keep the browser's extra scroll range separate from the frozen layout.
-let extraRange = viewport.h - innerHeight, previousRange = 0;
+// Android Chrome offsets scrollY in the opposite direction while its toolbar
+// moves. Track the bottom of the visual viewport against the fixed scene.
+// Limit the adjustment to browser chrome, excluding the keyboard and zoom.
+export function toolbarInset() {
+  const visible = window.visualViewport;
+  if (!isTouch || !visible || visible.scale !== 1 || innerWidth !== viewport.w) return 0;
+  return Math.max(0, viewport.lvh - Math.max(viewport.svh, visible.height));
+}
+
+// The track extends at the bottom when the viewport outgrows the scene.
+// Only a shorter viewport adds scrollable distance beyond the last frame.
+const remainingRange = () => Math.max(0, viewport.h - innerHeight);
+let extraRange = remainingRange(), previousRange = 0;
 export function restorePosition(y: number, oldEnd: number, newEnd: number) {
   const ratio = Math.min(1, y / Math.max(1, oldEnd + previousRange));
   return ratio * (newEnd + extraRange);
@@ -59,9 +70,14 @@ function resize() {
   const before = test ? rects() : [];
   const y = scrollY, a = applied, i = ignored;
   timer = window.setTimeout(() => {
-    if (Math.abs(innerWidth - viewport.w) < 1 && Math.abs(innerHeight - lastHeight) <= .22 * viewport.lvh) {
+    const withinToolbarRange = innerHeight >= viewport.svh - 1 && innerHeight <= viewport.lvh + 1;
+    // Some WebViews report identical svh and lvh. Use the long side for the
+    // fallback so rotating a phone doesn't shrink the toolbar allowance.
+    const toolbarAllowance = .22 * Math.max(viewport.w, viewport.lvh);
+    if (innerWidth === viewport.w &&
+        (withinToolbarRange || Math.abs(innerHeight - lastHeight) <= toolbarAllowance)) {
       ignored++;
-      extraRange = viewport.h - innerHeight;
+      extraRange = remainingRange();
       if (import.meta.env.DEV && test && before.length === 20 && scrollY === y) {
         const after = rects();
         const stable = before.every((v, k) => Math.abs(v - after[k]) <= .5);
@@ -72,7 +88,7 @@ function resize() {
     }
     previousRange = extraRange;
     Object.assign(viewport, measure());
-    extraRange = viewport.h - innerHeight;
+    extraRange = remainingRange();
     applied++;
     window.dispatchEvent(new Event(layoutEvent));
   }, 120);

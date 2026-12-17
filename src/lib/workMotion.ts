@@ -213,12 +213,13 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
 
   function tick(_time: number, elapsedMs: number, x: number, peel: number) {
     if (document.hidden) return;
-    const active = !!gl?.ready && peel >= .25;
-    // The gallery uses the large viewport. Start at the visible bottom even
-    // with browser controls open, then meet the normal layout at #work.
-    const inset = !desktop && vh > vw && peel > 0 && peel < 1
-      ? Math.max(0, vh - innerHeight) * (1 - workArrival(peel)) : 0;
-    const scroll = desktop ? (x - 2) * vw : scrollY + inset;
+    // Portrait touch cards have no horizontal bend. Let the browser render
+    // the original covers at device resolution instead of the capped canvas.
+    const nativeCovers = viewport.isTouch && vh > vw;
+    const active = !nativeCovers && !!gl?.ready && peel >= .25;
+    // The timeline tracks the visible bottom edge. Native card positions
+    // already move with the document, so they need no second toolbar offset.
+    const scroll = desktop ? (x - 2) * vw : scrollY;
     const moved = scroll !== lastScroll;
     const resized = active && gl!.resize(vw, vh, dpr);
     if (pointed && (pointerX !== pointer.x || pointerY !== pointer.y)) {
@@ -268,7 +269,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
         card.opacity = opacity;
         card.dim = dim;
       }
-      const snap = !moved && !card.s && !card.sv;
+      const snap = !nativeCovers && !moved && !card.s && !card.sv;
       card.x = snap ? Math.round(card.rawX * dpr) / dpr : card.rawX;
       card.y = snap ? Math.round(baseY * dpr) / dpr : baseY;
       if (active && near && !selected && (pointed === card || card.px || card.py)) {
@@ -283,9 +284,9 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       } else {
         card.px = card.py = 0;
       }
-      const shift = card.x - baseX, shiftY = card.y - baseY - inset;
+      const shift = card.x - baseX, shiftY = card.y - baseY;
       if (Math.abs(shift - card.shift) > .0001 || shiftY !== card.shiftY || !Number.isFinite(card.shift)) {
-        card.button.style.transform = `translate3d(${shift}px,${shiftY}px,0)`;
+        card.button.style.transform = nativeCovers ? "" : `translate3d(${shift}px,${shiftY}px,0)`;
         card.shift = shift;
         card.shiftY = shiftY;
       }
@@ -385,5 +386,9 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
     }
     if (import.meta.env.DEV) delete dev.__work;
   }
-  return { layout, tick, check, dispose, overlay, snapshot, get trackWidth() { return trackWidth; } };
+  return {
+    layout, tick, check, dispose, overlay, snapshot,
+    get trackWidth() { return trackWidth; },
+    get firstCardLeft() { return cards[0]?.left ?? 0; },
+  };
 }

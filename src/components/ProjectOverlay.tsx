@@ -48,19 +48,19 @@ function checkType(dialog: HTMLDialogElement) {
       baselineDelta: baseline(h) - baseline(first),
     };
   });
-  console.info("Edumate typography", { labels, row, keySize, valueSize, type, aboutGap, sectionGaps });
+  console.info("EduMate typography", { labels, row, keySize, valueSize, type, aboutGap, sectionGaps });
   if (innerWidth === 1918 && innerHeight === 1020 && devicePixelRatio === 1) {
     const small = (px: number) => px >= 13.5 && px <= 14.5;
     console.assert(labels.every(l => small(l.size) && l.weight === "500"
       && Math.abs(l.gap - 82) <= 2 && Math.abs(l.baselineDelta) <= 1),
-      "Edumate label alignment", labels);
+      "EduMate label alignment", labels);
     console.assert(row >= 59 && row <= 63 && keySize === labels[0].size && valueSize === labels[0].size
       && size(dialog.querySelector(".project-links")!) === type[0].size
-      && getComputedStyle(value).fontWeight === "500", "Edumate Info and Links sizing");
+      && getComputedStyle(value).fontWeight === "500", "EduMate Info and Links sizing");
     console.assert(type.every(t => t.size >= 17 && t.size <= 17.3 && t.line >= 30
-      && t.line <= 31 && t.weight === "500"), "Edumate paragraph sizing");
+      && t.line <= 31 && t.weight === "500"), "EduMate paragraph sizing");
     console.assert(aboutGap >= 56 && aboutGap <= 72 && sectionGaps.every(g => g >= 80 && g <= 110),
-      "Edumate section spacing");
+      "EduMate section spacing");
   }
 }
 
@@ -95,13 +95,13 @@ function observeLayout(dialog: HTMLDialogElement) {
     dialog.style.setProperty("--view-h", dialog.clientHeight + "px");
     dialog.toggleAttribute("data-can-pin", images.getBoundingClientRect().height > leftHeight);
   }
-  // Mounted after fontsReady. The overlay uses the stable small viewport on touch.
+  // Toolbar changes can resize the dialog without changing the title width.
   measure();
   void document.fonts.ready.then(() => {
     if (dialog.open) {
       width = 0;
       measure();
-      if (import.meta.env.DEV && title.textContent === "Edumate") checkType(dialog);
+      if (import.meta.env.DEV && title.textContent === "EduMate") checkType(dialog);
     }
   });
   const observer = new ResizeObserver(measure);

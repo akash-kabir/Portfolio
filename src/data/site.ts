@@ -1,13 +1,12 @@
 export const NORMALIZE_SCROLL_ON_TOUCH = false;
 
-// Replace the example contact destinations before publication.
 export const contact = {
   headline: "Let’s have a chat",
-  email: "hello@example.com",
-  githubUrl: "https://github.com/",
-  githubLabel: "github.com/yourname",
-  linkedinUrl: "https://www.linkedin.com/",
-  linkedinLabel: "linkedin.com/in/yourname",
+  email: "mirzaakashkabir@gmail.com",
+  githubUrl: "https://github.com/akash-kabir",
+  githubLabel: "github.com/akash-kabir",
+  linkedinUrl: "https://www.linkedin.com/in/mirza-akash-kabir",
+  linkedinLabel: "linkedin.com/in/mirza-akash-kabir",
   builtBy: "Mirza Akash Kabir",
 };
 

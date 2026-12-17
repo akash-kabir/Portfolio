@@ -523,6 +523,10 @@ button:focus-visible,
     grid-template-columns: 1fr auto;
     align-content: center;
   }
+  .contact-value {
+    /* Leave room for both gutters and the arrow on narrow phones. */
+    font-size: clamp(18px, (100vw - 80px) / 13, 24px);
+  }
   .contact-arrow {
     grid-column: 2;
     grid-row: 1 / 3;
@@ -556,24 +560,36 @@ button:focus-visible,
     }
   }
 }
+/* Dialogs cover the live viewport independently of the fixed scroll scene. */
+.overlay,
+.project-lightbox {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+/* Some browsers update dvh only at the end of the toolbar animation. */
+.overlay::backdrop,
+.project-lightbox::backdrop {
+  background: var(--paper);
+}
 .overlay {
   --gutter: clamp(20px, 4vw, 72px);
   --pin-top: clamp(72px, .09 * var(--small-height), 112px);
   --image-gap: clamp(20px, 2.4vw, 40px);
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: var(--small-height);
-  max-height: none;
-  max-width: none;
   padding: 0;
-  background: var(--paper);
-  color: var(--ink);
   overflow: hidden auto;
   scroll-padding-block: var(--pin-top) 20px;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  border: 0;
 }
 .overlay::-webkit-scrollbar {
   display: none;
@@ -583,9 +599,6 @@ button:focus-visible,
 .overlay.lenis {
   /* Lenis supplies the sticky header offset when focusing a link or image. */
   scroll-padding-top: 0;
-}
-.overlay::backdrop {
-  background: #0006;
 }
 .overlay :is(a, button):focus-visible {
   outline: 2px solid var(--ink);
@@ -853,27 +866,15 @@ button:focus-visible,
   overflow: hidden;
 }
 .project-lightbox {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: var(--small-height);
-  max-width: none;
-  max-height: none;
   padding: max(10px, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
-  border: 0;
   overflow: hidden;
-  background: var(--paper);
-  color: var(--ink);
   touch-action: pan-y pinch-zoom;
 }
 .project-lightbox[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 8px;
-}
-.project-lightbox::backdrop {
-  background: var(--paper);
 }
 .project-lightbox button {
   min-width: 44px;
@@ -1121,6 +1122,13 @@ button:focus-visible,
     display: block;
     width: 100%;
   }
+  /* If a WebView grows beyond its initial lvh, extend only the bottom.
+     Keep every scroll milestone in the same document position. */
+  .track::after {
+    content: "";
+    display: block;
+    height: max(0px, 100dvh - var(--large-height));
+  }
   .work, .track .panel {
     width: 100%;
     height: auto;
@@ -1137,6 +1145,9 @@ button:focus-visible,
     inset: 0 auto auto 0;
     width: 100%;
     height: var(--large-height);
+  }
+  .sky, .paper-viewport, #contact-sky, #root::after {
+    min-height: 100dvh;
   }
   .paper-viewport {
     display: block;

@@ -1,5 +1,5 @@
 import { contactMotion, contactRun } from "../lib/contactMotion";
-import { layoutEvent, viewport, restorePosition } from "../lib/viewport";
+import { layoutEvent, viewport, restorePosition, toolbarInset } from "../lib/viewport";
 import { NORMALIZE_SCROLL_ON_TOUCH } from "../data/site";
 import { startup, warmupState } from "../lib/warmup";
 import { MOBILE_WORK_INSET, WORK_START_AT_PEEL, workArrival, workMotion } from "../lib/workMotion";
@@ -27,6 +27,12 @@ export const weights = {
 export const panels = ["home", "about", "selected", "work", "contact"];
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
+// At the marked S/P pose the first card has crossed 32% of the viewport.
+// Fit the rest of the heading exit to the card's linear travel.
+function exitDistance(entry: number, perViewport: number) {
+  return perViewport * .32 * (1 - entry) / (.723 - entry);
+}
+
 export function useLenis(onProgress: (value: number) => void) {
   const workCards = useRef<ReturnType<typeof workMotion> | null>(null);
   const engine = useRef<Lenis | null>(null);
@@ -52,9 +58,9 @@ export function useLenis(onProgress: (value: number) => void) {
         const paper = document.querySelector<HTMLElement>(".paper-reveal")!;
         const sky = document.querySelector<HTMLElement>(".sky")!;
         const approach = { x: 0, paper: 0, bloom: 0, exit: 0, peel: 0, pan: 0, contact: 0 };
-        // The staggered fades in letterXform reach ~10% mean opacity well
-        // before the last letter finishes moving. Reduced motion fades linearly.
-        const cardEntry = () => reduce ? .9 : viewport.h > viewport.w ? .66 : .70;
+        // Start cards at ~35% heading fade. Staggered letters reach 65% mean
+        // opacity at different points in portrait and landscape.
+        const cardEntry = () => reduce ? .35 : viewport.h > viewport.w ? .3878 : .3624;
         const cards = workMotion(work, !!desktop, !!reduce);
 
         workCards.current = cards;
@@ -65,7 +71,8 @@ export function useLenis(onProgress: (value: number) => void) {
           : approach.x;
         const moveTrack = gsap.quickSetter(track, "x", "px");
         let entry = Infinity, edge = Infinity;
-        let previousY = scrollY, blockedAt = -Infinity, waitingSince = 0;
+        const sceneY = () => viewport.isTouch ? Math.max(0, Math.round(scrollY - toolbarInset())) : scrollY;
+        let previousY = sceneY(), blockedAt = -Infinity, waitingSince = 0;
         const lenis = new Lenis({
           autoResize: !viewport.isTouch,
           smoothWheel: !!desktop && !reduce,
@@ -76,7 +83,7 @@ export function useLenis(onProgress: (value: number) => void) {
         // Only the bloom can hold the scroll. After it finishes, each scroll
         // delta moves the letters or the cards by that amount in either direction.
         function handoff() {
-          const y = scrollY;
+          const y = sceneY();
           const from = previousY;
           previousY = y;
           if (y === from || reduce || !warmupState.revealed ||
@@ -96,8 +103,9 @@ export function useLenis(onProgress: (value: number) => void) {
           if ((growing || now - blockedAt < 90) && now - waitingSince < 6000) {
             blockedAt = now;
             previousY = edge;
-            if (y !== edge || lenis.targetScroll !== edge)
-              lenis.scrollTo(edge, { immediate: true });
+            const target = edge + toolbarInset();
+            if (y !== edge || Math.abs(lenis.targetScroll - target) > .5)
+              lenis.scrollTo(target, { immediate: true });
           }
         }
         lenis.on("scroll", handoff);
@@ -118,8 +126,7 @@ export function useLenis(onProgress: (value: number) => void) {
           theme.name = "theme-color";
           document.head.append(theme);
         }
-        let lastBloom = 0, reversing = false;
-        title.dataset.reversing = "false";
+        let lastBloom = 0, reversing = false, lastGrowthTarget = -1;
         function paint() {
           const x = trackX();
           const { paper: reveal, contact: ending, exit } = approach;
@@ -138,24 +145,30 @@ export function useLenis(onProgress: (value: number) => void) {
             track.style.transform = scrollY > run.stop
               ? `translate3d(0,${scrollY - run.stop}px,0)` : "";
           }
-          // The heading itself doesn't move during the hold. Track travel through
-          // it so a reversal reaches the garden before the letters slide away.
+          // Touch uses position through the hold. A small reverse delta from
+          // browser chrome must never tell the whole garden to unwind.
           const bloom = approach.bloom;
-          const wasReversing = reversing;
-          if (reveal < 1 || exit > 0) {
-            reversing = false;
-            lastBloom = bloom;
-          } else if (Math.abs(bloom - lastBloom) >= .01) {
-            reversing = bloom < lastBloom;
-            lastBloom = bloom;
+          if (!viewport.isTouch) {
+            if (reveal < 1 || exit > 0) {
+              reversing = false;
+              lastBloom = bloom;
+            } else if (Math.abs(bloom - lastBloom) >= .01) {
+              reversing = bloom < lastBloom;
+              lastBloom = bloom;
+            }
           }
-          if (reversing !== wasReversing) title.dataset.reversing = String(reversing);
+          const growthTarget = viewport.isTouch && !reduce ? bloom : Number(!reversing);
+          const growthChanged = growthTarget !== lastGrowthTarget;
+          if (growthChanged) {
+            title.dataset.growthTarget = String(growthTarget);
+            lastGrowthTarget = growthTarget;
+          }
           if (reveal !== lastPaper || exit !== lastPeel) {
             title.dataset.arrival = String(reveal);
             title.dataset.exit = String(exit);
             lastPeel = exit;
             title.dispatchEvent(new Event("titleframe"));
-          } else if (reversing !== wasReversing) {
+          } else if (growthChanged) {
             title.dispatchEvent(new Event("gardensync"));
           }
           if (reveal !== lastPaper) {
@@ -191,12 +204,12 @@ export function useLenis(onProgress: (value: number) => void) {
           const peelBreak = .45;
           const arrivalDelay = weights.peel * WORK_START_AT_PEEL / peelBreak;
           const secondsPerWidth = weights.peel + weights.peelFinish - arrivalDelay;
-          // Allocate separate scroll distances for the letters and first width
-          // of cards. Preserve the intro and subsequent gallery speed on resize.
+          // Use the same distance per width from first entry through the gallery.
           const hold = reduce ? weights.titleBloom : .34;
           const letterSpan = reduce ? arrivalDelay : arrivalDelay * .8;
-          const cardDelay = letterSpan * cardEntry();
-          const cardSpan = reduce ? secondsPerWidth : secondsPerWidth * 1.7;
+          const entryProgress = cardEntry();
+          const cardDelay = letterSpan * entryProgress;
+          const exitTail = reduce ? letterSpan - cardDelay : exitDistance(entryProgress, secondsPerWidth);
           const beforeBloom = weights.hero + weights.intro + weights.introSettle + weights.paperReveal;
           function measureRun() {
             const previous = beforeBloom + weights.titleBloom + arrivalDelay +
@@ -204,7 +217,7 @@ export function useLenis(onProgress: (value: number) => void) {
             const pxPerUnit = (track.scrollWidth - innerWidth) / previous;
             run = contactRun(work, false, secondsPerWidth * pxPerUnit);
             remainingWidths = run.stop / width - 1;
-            const start = beforeBloom + hold + cardDelay + cardSpan + secondsPerWidth * (run.start / width - 1);
+            const start = beforeBloom + hold + cardDelay + secondsPerWidth * run.start / width;
             return { start, duration: run.length / pxPerUnit, end: start * pxPerUnit + run.length };
           }
           let timings = measureRun();
@@ -238,9 +251,9 @@ export function useLenis(onProgress: (value: number) => void) {
           segment("introSettle", { x: 1 });
           segment("paperReveal", { x: 2, paper: 1 });
           segment("titleBloom", { x: 2, bloom: 1 }, hold);
-          segment("peel", { peel: WORK_START_AT_PEEL }, cardDelay);
-          segment("peelFinish", { peel: 1 }, cardSpan);
-          master.to(approach, { exit: 1, duration: letterSpan }, "peel");
+          segment("peel", { peel: WORK_START_AT_PEEL, exit: entryProgress }, cardDelay);
+          segment("peelFinish", { peel: 1 }, secondsPerWidth);
+          master.to(approach, { exit: 1, duration: exitTail }, "peelFinish");
           master.addLabel("workPan");
           // The first viewport was already covered during peelFinish.
           master.to(approach, { pan: 1, duration: secondsPerWidth * remainingWidths }, "workPan");
@@ -323,16 +336,16 @@ export function useLenis(onProgress: (value: number) => void) {
             top: el.offsetTop,
             height: el.offsetHeight,
           }));
-          let endY = 0, cardStart = 0, letterDistance = 0;
+          let endY = 0, cardStart = 0, entryProgress = 0, exitTail = 0, bloomDistance = 0;
           const readBounds = () => {
             track.style.transform = "";
             const portrait = viewport.h > viewport.w;
-            letterDistance = WORK_START_AT_PEEL * (!reduce && portrait ? 1.2 : 1) * viewport.svh;
-            // Overlap the first card with the tail of the exit, without speeding up either.
+            entryProgress = cardEntry();
+            const letterDistance = WORK_START_AT_PEEL * (!reduce && portrait ? 1.2 : 1) * viewport.svh;
             const approachHeight = portrait
               ? (1 - MOBILE_WORK_INSET) * viewport.h
               : (1 - WORK_START_AT_PEEL) * viewport.svh;
-            sections[2].style.height = `${holdScreens * viewport.svh + letterDistance * cardEntry() + approachHeight}px`;
+            sections[2].style.height = `${holdScreens * viewport.svh + letterDistance * entryProgress + approachHeight}px`;
             cards.layout();
             bounds = sections.map((el) => ({
               top: el.offsetTop,
@@ -341,7 +354,16 @@ export function useLenis(onProgress: (value: number) => void) {
             run = contactRun(work, true, viewport.h);
             entry = bounds[2].top;
             edge = entry + Math.floor(holdScreens * viewport.svh);
+            // Absorb toolbar travel inside the existing hold, without adding
+            // scroll distance or delaying the start of the letter animation.
+            const hold = edge - entry;
+            const slack = viewport.isTouch
+              ? Math.min(hold * .4, Math.max(8, viewport.lvh - viewport.svh)) : 0;
+            bloomDistance = hold - slack;
             cardStart = bounds[3].top - approachHeight;
+            // Portrait scrolls vertically. Landscape slides from the right to the card inset.
+            const perViewport = portrait ? viewport.h : approachHeight / (1 - cards.firstCardLeft / viewport.w);
+            exitTail = reduce ? letterDistance * (1 - entryProgress) : exitDistance(entryProgress, perViewport);
             endY = Math.round(run.start + run.length);
             const spacer = endY + viewport.h - bounds[4].top;
             sections[4].style.height = spacer + "px";
@@ -350,18 +372,20 @@ export function useLenis(onProgress: (value: number) => void) {
           let lastY = scrollY;
           const update = () => {
             handoff();
-            const y = scrollY;
-            if (viewport.isTouch && innerWidth === viewport.w) lastY = y;
+            const y = sceneY();
+            if (viewport.isTouch && innerWidth === viewport.w) lastY = scrollY;
             let i = bounds.findLastIndex((el) => el.top <= y + 1);
             i = Math.max(0, i);
             const current = i + (y - bounds[i].top) / bounds[i].height;
             approach.x = Math.max(0, current);
             approach.paper = clamp(current - 1);
-            approach.bloom = reduce ? 0 : clamp((y - entry) / (edge - entry));
-            approach.exit = clamp((y - edge) / letterDistance);
+            approach.bloom = reduce ? 0 : clamp((y - entry) / bloomDistance);
+            const lead = clamp((y - edge) / (cardStart - edge));
+            approach.exit = entryProgress * lead + (1 - entryProgress) * clamp((y - cardStart) / exitTail);
+            const arrival = clamp((y - cardStart) / (bounds[3].top - cardStart));
             approach.peel = y < cardStart
-              ? WORK_START_AT_PEEL * clamp((y - edge) / (cardStart - edge))
-              : WORK_START_AT_PEEL + (1 - WORK_START_AT_PEEL) * clamp((y - cardStart) / (bounds[3].top - cardStart));
+              ? WORK_START_AT_PEEL * lead
+              : WORK_START_AT_PEEL + (1 - WORK_START_AT_PEEL) * arrival;
             approach.contact = y >= endY ? 1 : clamp((y - run.start) / run.length);
             paint();
           };
@@ -389,7 +413,8 @@ export function useLenis(onProgress: (value: number) => void) {
             observer = new ResizeObserver(() => { readBounds(); update(); });
             sections.forEach(el => observer!.observe(el));
           }
-          destinations.current = (i) => i === 4 ? endY : i === 2 ? edge : sections[i].offsetTop;
+          destinations.current = (i) => i === 4 ? endY + toolbarInset()
+            : i === 2 ? edge + toolbarInset() : sections[i].offsetTop;
           window.addEventListener("scroll", update, { passive: true });
           update();
           cleanup = () => {
