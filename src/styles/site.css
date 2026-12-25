@@ -328,6 +328,35 @@ button:focus-visible,
   font-size: 13px;
   margin-top: 12px;
 }
+.project-preview {
+  display: none;
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .project-preview {
+    --preview-gap: clamp(16px, 3.5vh, 44px);
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + var(--preview-gap));
+    display: block;
+    pointer-events: none;
+    font: 500 clamp(14px, min(1.15vw, 2.25vh), 22px)/1.5 "Project Geist", Geist, Arial, sans-serif;
+    letter-spacing: -.035em;
+    text-wrap: pretty;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity .18s ease, transform .25s ease;
+  }
+  .project-card:nth-child(even) .project-preview {
+    top: auto;
+    bottom: calc(100% + var(--preview-gap));
+    transform: translateY(10px);
+  }
+  #home-view:not(.show-project) .project-card:is(:hover, :focus-visible) .project-preview {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity .3s ease, transform .42s cubic-bezier(.16, 1, .3, 1);
+  }
+}
 .contact-space {
   flex: none;
   width: 100vw;
@@ -466,22 +495,15 @@ button:focus-visible,
   place-items: center;
   position: relative;
 }
-.contact-index :is(a, button)::before,
 .contact-arrow::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgb(255 255 255 / .92);
-  transform: scaleY(var(--row-fill, 0));
-  transform-origin: bottom;
-  transition: transform 320ms cubic-bezier(.16,1,.3,1);
-}
-.contact-arrow::before {
   background: var(--plum);
   border-radius: inherit;
-  transform: scale(var(--row-fill, 0));
-  transition-duration: 220ms;
+  transform: scale(var(--arrow-fill, 0));
+  transition: transform 220ms cubic-bezier(.16,1,.3,1);
 }
 .external-symbol {
   transform-origin: center;
@@ -503,15 +525,37 @@ button:focus-visible,
 }
 .contact-index :is(a, button):is(:focus-visible, :active),
 .contact-index .copied {
-  --row-fill: 1;
+  --arrow-fill: 1;
   --arrow-color: white;
   --angle: 0deg;
 }
 @media (hover: hover) and (pointer: fine) {
   .contact-index :is(a, button):hover {
-    --row-fill: 1;
+    --arrow-fill: 1;
     --arrow-color: white;
     --angle: 0deg;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .contact-roll {
+    display: block;
+    overflow: clip;
+    padding-block: .12em;
+    margin-block: -.12em;
+  }
+  .contact-roll > span {
+    display: inline-block;
+    white-space: pre;
+  }
+  /* The shadow rolls in as the letter rolls out, keeping copied text intact. */
+  .contact-index :is(a, button):is(:hover, :focus-visible) .contact-roll > span {
+    animation-name: contact-roll-up;
+    animation-duration: 410ms;
+    animation-timing-function: cubic-bezier(.65, 0, .25, 1);
+  }
+  @keyframes contact-roll-up {
+    from { transform: translateY(0); text-shadow: 0 1.85em currentColor; }
+    to { transform: translateY(-1.85em); text-shadow: 0 1.85em currentColor; }
   }
 }
 .contact footer {

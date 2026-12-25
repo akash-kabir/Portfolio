@@ -1,6 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
-import { viewport } from "../lib/viewport";
+import { layoutEvent, viewport } from "../lib/viewport";
+import { bindStickerDrag, narrow, reduced } from "../lib/stickerDrag";
 import {
   siC, siDart, siPython, siJavascript, siTypescript, siGo,
   siFlutter, siReact, siFastapi, siExpress,
@@ -29,7 +30,7 @@ const icons = new Map([
   },
 ].map(icon => [icon.slug, icon]));
 
-const collection = stack.items;
+const collection = stack.groups.flatMap(group => group.items);
 for (const { icon } of collection) {
   if (import.meta.env.DEV && !icons.has(icon)) console.warn("Missing technology icon", icon);
 }
@@ -107,12 +108,6 @@ const Decal = memo(function Decal({ name, icon, compact }: Technology & { compac
   </svg>;
 });
 
-const IDLE_MS = 10_000;
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const narrow = matchMedia("(max-width: 767px)");
-type Point = { x: number; y: number };
-type Drag = Point & { id: number; button: HTMLButtonElement; start: Point; tilt: number; touch: boolean };
-
 // Centers in section coordinates. The two compositions share a resting angle.
 //                          desktop x/y, degrees, portrait x/y
 const poses: Record<string, [number, number, number, number, number]> = {
@@ -136,20 +131,142 @@ const poses: Record<string, [number, number, number, number, number]> = {
   docker:        [.819, .641,  -9, .80, .895],
 };
 
-export function TechStack({ onDragChange }: { onDragChange: (held: boolean) => void }) {
-  const section = useRef<HTMLElement>(null);
+type StackProps = { onDragChange: (held: boolean) => void };
+
+// Both layouts share a grid cell during the switch. Measure once, including
+// any stickers the visitor moved, then run the same motion in either direction.
+function stackMotion(root: HTMLElement, fromText: boolean) {
+  const board = root.querySelector<HTMLElement>(".tech-stack")!;
+  const text = root.querySelector<HTMLElement>(".stack-text")!;
+  const title = board.querySelector("h2")!;
+  const heading = text.querySelector("h2")!;
+  const names = text.querySelectorAll("li");
+  const flights = Array.from(board.querySelectorAll(".sticker-landing"), (sticker, i) => {
+    const a = sticker.getBoundingClientRect();
+    const b = names[i].getBoundingClientRect();
+    return {
+      sticker, name: names[i],
+      x: b.left - a.left + (b.width - a.width) / 2,
+      y: b.top - a.top + (b.height - a.height) / 2,
+    };
+  });
+  const a = title.getBoundingClientRect();
+  const b = heading.getBoundingClientRect();
+  const scale = parseFloat(getComputedStyle(heading).fontSize) / parseFloat(getComputedStyle(title).fontSize);
+  const bottom = root.getBoundingClientRect().bottom;
+  const boardOffset = board.getBoundingClientRect().bottom - bottom;
+  const textOffset = text.getBoundingClientRect().bottom - bottom;
+  // A shared duration keeps even the staggered tracks in sync on reversal.
+  // Native transform/opacity keyframes need no per-frame JS or style writes.
+  const duration = Math.max(770, 600 + (flights.length - 1) * 10);
+  const easing = "cubic-bezier(.65, 0, .35, 1)";
+  const animations: Animation[] = [];
+  function animate(element: Element, frames: Keyframe[]) {
+    const animation = new Animation(new KeyframeEffect(element, frames, { duration, fill: "both" }));
+    if (fromText) animation.playbackRate = -1;
+    animation.play();
+    animations.push(animation);
+  }
+  function tween(element: Element, start: number, length: number, from: Keyframe, to: Keyframe) {
+    animate(element, [
+      from, { ...from, offset: start / duration, easing },
+      { ...to, offset: (start + length) / duration }, to,
+    ]);
+  }
+  function shrink(element: Element, transform: string, start: number, fade: number, end: number) {
+    animate(element, [
+      { transform: "none", opacity: 1 },
+      { transform: "none", offset: start / duration, easing },
+      { opacity: 1, offset: (start + fade) / duration, easing },
+      { opacity: 0, offset: (start + end) / duration },
+      { transform, offset: (start + 560) / duration },
+      { transform, opacity: 0 },
+    ]);
+  }
+  const y = b.top - a.top + (b.height - a.height) / 2;
+  shrink(title, `translateY(${y}px) scale(${scale})`, 0, 140, 420);
+  const visible = { opacity: 1, transform: "none" };
+  tween(heading, 320, 280, { opacity: 0, transform: "translateY(10px)" }, visible);
+  text.querySelectorAll("section").forEach((row, i) =>
+    tween(row, 240 + i * 45, 270, { opacity: 0 }, { opacity: 1 }));
+  tween(board.querySelector(".stack-dots")!, 550, 220, { opacity: 1 }, { opacity: 0 });
+  flights.forEach(({ sticker, name, x, y }, i) => {
+    const start = i * 10;
+    shrink(sticker, `translate(${x}px, ${y}px) scale(.18)`, start, 350, 550);
+    tween(name, start + 390, 210, { opacity: 0, transform: "translateY(6px)" }, visible);
+  });
+  // Absorb the difference in section heights without resizing the scroller every frame.
+  if (root.nextElementSibling) {
+    tween(root.nextElementSibling, 40, 700,
+      { transform: `translateY(${boardOffset}px)` }, { transform: `translateY(${textOffset}px)` });
+  }
+  return animations;
+}
+
+export function TechStack({ onDragChange }: StackProps) {
+  const root = useRef<HTMLElement>(null);
+  const motion = useRef<Animation[]>([]);
+  const [textOnly, setTextOnly] = useState(false);
+  const [fromText, setFromText] = useState<boolean | null>(null);
+  const switching = fromText !== null;
+  const target = textOnly ? "Stickers" : "Text";
+
+  useLayoutEffect(() => {
+    if (fromText === null) return;
+    const finish = () => setFromText(null);
+    const tracks = motion.current = stackMotion(root.current!, fromText);
+    tracks[0].onfinish = finish;
+    window.addEventListener(layoutEvent, finish);
+    reduced.addEventListener("change", finish);
+    return () => {
+      window.removeEventListener(layoutEvent, finish);
+      reduced.removeEventListener("change", finish);
+      tracks[0].onfinish = null;
+      tracks.forEach(track => track.cancel());
+      motion.current = [];
+    };
+  }, [fromText]);
+
+  function toggle() {
+    if (switching) motion.current.forEach(track => track.updatePlaybackRate(textOnly ? -1 : 1));
+    else if (!reduced.matches) setFromText(textOnly);
+    setTextOnly(value => !value);
+  }
+
+  return <section ref={root} className="stack-section" aria-labelledby={textOnly ? "stack-text-title" : "about-stack"}>
+    <button type="button" className="stack-toggle" aria-label={`Show ${target.toLowerCase()} view of tech stack`}
+      onClick={toggle}>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        {textOnly
+          ? <path d="M16 10V7a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h3l6-6Zm0 0h-3a3 3 0 0 0-3 3v3" />
+          : <path d="M2 4h14M2 9h10M2 14h14" />}
+      </svg>
+      {target}
+    </button>
+    {(textOnly || switching) && <div className="stack-text" inert={!textOnly}>
+      <h2 id="stack-text-title">{stack.label}</h2>
+      {stack.groups.map(({ title, items }) =>
+        <section key={title}>
+          <h3>{title}</h3>
+          <ul role="list">
+            {items.map(({ name }) => <li key={name}>{name}</li>)}
+          </ul>
+        </section>
+      )}
+    </div>}
+    <StickerBoard hidden={textOnly && !switching} switching={switching} onDragChange={onDragChange} />
+  </section>;
+}
+
+function StickerBoard({ hidden, switching, onDragChange }: StackProps & { hidden: boolean; switching: boolean }) {
+  const section = useRef<HTMLDivElement>(null);
+  const prepare = useRef<() => void>(null);
   const [compact, setCompact] = useState(narrow.matches);
 
   useLayoutEffect(() => {
     const root = section.current!;
-    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>(".book-sticker"));
     const landings = root.querySelectorAll(".sticker-landing");
-    const moved = new Map<HTMLButtonElement, Point>();
-    const homes = new Map<HTMLButtonElement, Point>();
-    let width = 1, height = 1, size = 1, layer = 0;
-    let drag: Drag | null = null;
-    let pending: Point & { id: number; timer: number } | null = null;
-    let idle = 0, lastInput = 0;
     let entrance: gsap.core.Tween | undefined;
 
     function finishEntrance() {
@@ -185,221 +302,42 @@ export function TechStack({ onDragChange }: { onDragChange: (held: boolean) => v
     else observer.observe(root);
     reduced.addEventListener("change", motionChange);
 
-    function place(button: HTMLButtonElement, x: number, y: number) {
-      const home = homes.get(button)!;
-      const edge = size * .55;
-      x = Math.max(edge / width, Math.min(1 - edge / width, x));
-      y = Math.max(edge / height, Math.min(1 - edge / height, y));
-      if (Math.hypot(home.x - x, home.y - y) < .0001) {
-        button.style.transform = "";
-        moved.delete(button);
-        return;
-      }
-      button.style.transform = `translate(${(x - home.x) * width}px, ${(y - home.y) * height}px)`;
-      moved.set(button, { x, y });
-    }
-
-    // Read geometry only at layout time. The frozen small viewport height in
-    // viewport.ts keeps the section stable when a mobile toolbar comes and goes.
-    function measure() {
-      width = root.clientWidth;
-      height = root.clientHeight;
-      size = buttons[0].offsetWidth;
-      if (!width || !height) return;
-      const mobile = narrow.matches;
+    const stickers = bindStickerDrag(root, onDragChange, mobile => {
       setCompact(mobile);
-      buttons.forEach((button, i) => {
-        const [x, y, , mx, my] = poses[collection[i].icon];
-        const home = mobile ? { x: mx, y: my } : { x, y };
-        homes.set(button, home);
-        button.style.left = home.x * 100 + "%";
-        button.style.top = home.y * 100 + "%";
-        const point = moved.get(button);
-        if (point) place(button, point.x, point.y);
+      return collection.map(({ icon }) => {
+        const [x, y, , mx, my] = poses[icon];
+        return mobile ? { x: mx, y: my } : { x, y };
       });
+    });
+    prepare.current = () => {
+      stickers?.cancelDrag();
+      // Hiding and showing the board would restart the first sticker's peel hint.
+      if (viewport.isTouch) root.dataset.hint = "done";
+      revealNow();
+      stickers?.measure();
+    };
+    function focusSticker(e: FocusEvent) {
+      if ((e.target as Element).matches(".book-sticker:focus-visible")) revealNow();
     }
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(root);
-    resize.observe(buttons[0]);
-
-    function reset() {
-      idle = 0;
-      let order = 0;
-      moved.forEach((_, button) => {
-        const from = button.style.transform;
-        if (reduced.matches) {
-          button.style.transform = "";
-          button.style.zIndex = "";
-          return;
-        }
-        // Lift in place, glide home, then settle. Keep the dropped position
-        // underneath the animation until it finishes or the user grabs it again.
-        const flight = button.animate([
-          { transform: from + " translateY(0px) scale(1)", easing: "ease-out" },
-          { transform: from + " translateY(-12px) scale(1.07)", offset: .13, easing: "cubic-bezier(.38,0,.28,1)" },
-          { transform: "translate(0px, 0px) translateY(-7px) scale(1.04)", offset: .84, easing: "ease-in" },
-          { transform: "translateY(1px) scale(.985)", offset: .93, easing: "ease-out" },
-          { transform: "none" },
-        ], { duration: 1120, delay: order++ * 75, fill: "both" });
-        flight.onfinish = () => {
-          button.style.transform = "";
-          button.style.zIndex = "";
-          flight.cancel();
-        };
-      });
-      moved.clear();
-    }
-    function checkIdle() {
-      const remaining = IDLE_MS - (performance.now() - lastInput);
-      if (remaining > 0) idle = window.setTimeout(checkIdle, remaining);
-      else reset();
-    }
-    function restartClock() {
-      if (drag || !moved.size) return;
-      lastInput = performance.now();
-      if (!idle) idle = window.setTimeout(checkIdle, IDLE_MS);
-    }
-
-    function raise(button: HTMLButtonElement) {
-      // A returning sticker can be picked up again at its current position.
-      const home = homes.get(button)!;
-      const flights = button.getAnimations();
-      if (flights.length) {
-        const transform = getComputedStyle(button).transform;
-        const matrix = new DOMMatrixReadOnly(transform === "none" ? undefined : transform);
-        flights.forEach(flight => {
-          flight.onfinish = null;
-          flight.cancel();
-        });
-        place(button, home.x + matrix.m41 / width, home.y + matrix.m42 / height);
-      }
-      button.style.zIndex = String(++layer);
-      return moved.get(button) ?? home;
-    }
-
-    function pick(button: HTMLButtonElement, id: number, x: number, y: number, touch: boolean) {
-      window.clearTimeout(idle);
-      idle = 0;
-      drag = { id, button, x, y, touch, tilt: 0, start: raise(button) };
-      delete button.dataset.dropped;
-      button.dataset.held = "true";
-      root.dataset.hint = "done";
-      onDragChange(true);
-    }
-    function move(d: Drag, x: number, y: number) {
-      const dx = x - d.x, dy = y - d.y;
-      const tilt = Math.round(10 * dx / (.4 * size + Math.hypot(dx, dy)));
-      if (tilt !== d.tilt && !reduced.matches) {
-        d.button.style.setProperty("--tilt", tilt + "deg");
-        d.tilt = tilt;
-      }
-      place(d.button, d.start.x + dx / width, d.start.y + dy / height);
-    }
-    function drop() {
-      if (!drag) return;
-      const { button, touch } = drag;
-      drag = null;
-      delete button.dataset.held;
-      if (!touch) button.dataset.dropped = "true";
-      button.style.removeProperty("--tilt");
-      onDragChange(false);
-      restartClock();
-    }
-    function cancelPress() {
-      if (pending) window.clearTimeout(pending.timer);
-      pending = null;
-    }
-    function target(e: Event) {
-      return (e.target as Element).closest<HTMLButtonElement>(".book-sticker");
-    }
-
-    // Let ordinary swipes reach Lenis. Only a stationary press claims a touch.
-    function touchStart(e: TouchEvent) {
-      cancelPress();
-      const button = target(e);
-      if (!button || drag || e.touches.length !== 1) return;
-      const { identifier: id, clientX: x, clientY: y } = e.touches[0];
-      const timer = window.setTimeout(() => {
-        pending = null;
-        if (!drag) pick(button, id, x, y, true);
-      }, 200);
-      pending = { id, x, y, timer };
-    }
-    function touchMove(e: TouchEvent) {
-      const finger = e.touches[0];
-      if (pending && (e.touches.length !== 1 || finger.identifier !== pending.id ||
-          Math.hypot(finger.clientX - pending.x, finger.clientY - pending.y) >= 8)) cancelPress();
-      if (!drag?.touch) return;
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
-      if (finger.identifier === drag.id) move(drag, finger.clientX, finger.clientY);
-    }
-    function touchEnd(e: TouchEvent) {
-      cancelPress();
-      const held = drag;
-      if (held?.touch && !Array.from(e.touches).some(t => t.identifier === held.id)) drop();
-    }
-    function down(e: PointerEvent) {
-      const button = target(e);
-      if (!button || drag || !e.isPrimary || e.pointerType === "touch" || e.button !== 0) return;
-      button.setPointerCapture(e.pointerId);
-      pick(button, e.pointerId, e.clientX, e.clientY, false);
-    }
-    function pointerMove(e: PointerEvent) {
-      if (idle) lastInput = performance.now();
-      if (drag && !drag.touch && drag.id === e.pointerId) move(drag, e.clientX, e.clientY);
-    }
-    function release(e: PointerEvent) {
-      if (drag && !drag.touch && drag.id === e.pointerId) drop();
-    }
-    function keyDown(e: KeyboardEvent) {
-      const button = target(e);
-      if (!button || drag) return;
-      const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
-      const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
-      if (!dx && !dy) return;
-      e.preventDefault();
-      const point = raise(button);
-      place(button, point.x + dx * size * .1 / width, point.y + dy * size * .1 / height);
-      restartClock();
-    }
-    function click(e: MouseEvent) {
-      const button = target(e);
-      if (button && e.detail === 0) { raise(button); restartClock(); }
-    }
-
-    const events = new AbortController();
-    const { signal } = events;
-    root.addEventListener("pointerdown", down, { signal });
-    root.addEventListener("pointermove", pointerMove, { signal });
-    root.addEventListener("pointerup", release, { signal });
-    root.addEventListener("pointercancel", release, { signal });
-    root.addEventListener("lostpointercapture", release, { signal });
-    root.addEventListener("touchstart", touchStart, { passive: true, signal });
-    root.addEventListener("touchmove", touchMove, { passive: false, signal });
-    root.addEventListener("touchend", touchEnd, { signal });
-    root.addEventListener("touchcancel", touchEnd, { signal });
-    root.addEventListener("keydown", keyDown, { signal });
-    root.addEventListener("click", click, { signal });
-    root.addEventListener("focusin", e => { if (target(e)?.matches(":focus-visible")) revealNow(); }, { signal });
-    window.addEventListener("blur", () => { cancelPress(); drop(); }, { signal });
+    root.addEventListener("focusin", focusSticker);
 
     return () => {
-      events.abort();
-      cancelPress();
+      prepare.current = null;
+      root.removeEventListener("focusin", focusSticker);
+      stickers?.dispose();
       observer.disconnect();
-      resize.disconnect();
       reduced.removeEventListener("change", motionChange);
       entrance?.kill();
-      window.clearTimeout(idle);
-      buttons.forEach(button => button.getAnimations().forEach(animation => animation.cancel()));
-      if (drag) onDragChange(false);
     };
   }, [onDragChange]);
 
+  useLayoutEffect(() => {
+    if (switching) prepare.current?.();
+  }, [switching]);
+
   const [first, second] = stack.label.split(" ");
-  return <section className="tech-stack" aria-labelledby="about-stack" ref={section}>
+  return <div className="tech-stack" hidden={hidden} inert={switching} ref={section}>
+    <div className="stack-dots" aria-hidden="true" />
     <h2 id="about-stack"><span>{first}</span>{" "}<span>{second}</span></h2>
     <ul className="stack-stickers" role="list">
       {collection.map(item => <li key={item.icon}>
@@ -410,6 +348,6 @@ export function TechStack({ onDragChange }: { onDragChange: (held: boolean) => v
         </button>
       </li>)}
     </ul>
-  </section>;
+  </div>;
 }
 

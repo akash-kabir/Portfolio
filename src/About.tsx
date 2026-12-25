@@ -1,16 +1,19 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
+import signature from "./assets/kabir-signature.svg?raw";
 import { TechStack } from "./components/TechStack";
 import { site } from "./data/site";
 import { setFace } from "./components/Cursor";
 import { ContactSection, useContactProgress } from "./components/ContactSection";
-import { CONTACT_START_AT_CONTENT_BOTTOM, CONTACT_SCROLL_LEN_VW } from "./lib/contactMotion";
+import { CONTACT_START_AT_CONTENT_BOTTOM, ABOUT_CONTACT_SCROLL_LENGTH } from "./lib/contactMotion";
 import { layoutEvent, viewport } from "./lib/viewport";
+import { bindStickerDrag } from "./lib/stickerDrag";
 import { views, setTheme } from "./lib/views";
 import "./styles/about.css";
 
 const { name, greeting, intro, portrait, proficiency, interests } = site.about;
+const SHOW_SIGNATURE = false;
 const destinations = {
   home: { title: "Home", note: "start" },
   about: { title: "About", note: "story" },
@@ -47,6 +50,7 @@ export type AboutHandle = { start(): void; stop(): void; reset(): void };
 
 export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "home" | "work") => void }) {
   const scroller = useRef<HTMLElement>(null);
+  const interestList = useRef<HTMLUListElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const [current, setCurrent] = useState<Destination>("about");
   const progress = useContactProgress();
@@ -72,6 +76,11 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     }, 520);
   }, [cursor]);
 
+  useLayoutEffect(() => {
+    const stickers = bindStickerDrag(interestList.current!, onStickerDrag);
+    return () => stickers?.dispose();
+  }, [onStickerDrag]);
+
   useImperativeHandle(ref, () => ({
     start() {
       active.current = true;
@@ -95,6 +104,12 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     const content = wrapper.querySelector<HTMLElement>(".about-content")!;
     const heading = content.querySelector("h1")!;
     const runway = content.querySelector<HTMLElement>(".about-runway")!;
+    const frame = content.querySelector<HTMLElement>(".proficiency-portrait")!;
+    const photo = frame.querySelector("img")!;
+    const autograph = content.querySelector<HTMLElement>(".portrait-signature");
+    const strokes = Array.from(autograph?.querySelectorAll<SVGPathElement>("path[data-duration]") ?? []);
+    let writing: gsap.core.Timeline | undefined;
+    let frameTop = 0, frameHeight = 1, lastShift = 0;
     const rows = Array.from(content.querySelectorAll<HTMLElement>("[data-rise]"));
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const desktop = matchMedia("(min-width: 768px)");
@@ -104,6 +119,13 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     let mounted = true;
 
     function paint(y: number) {
+      // Move the photo more slowly than its frame as it crosses the viewport.
+      const travel = (y + viewport.svh - frameTop) / (viewport.svh + frameHeight);
+      const shift = reduce.matches ? 0 : gsap.utils.clamp(-5, 5, (travel - .5) * 10);
+      if (shift !== lastShift) {
+        photo.style.transform = `translate3d(0, ${shift}%, 0)`;
+        lastShift = shift;
+      }
       const c = Math.max(0, Math.min(1, (y - start) / distance));
       if (c !== last || Math.abs(y - start) < .04 * viewport.svh)
         progress.setEdge(CONTACT_START_AT_CONTENT_BOTTOM * viewport.svh + start - y);
@@ -120,13 +142,15 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     function native() { paint(wrapper.scrollTop); }
     function measure() {
       fitName(heading);
-      // The runway overlaps the trailing paper by 38svh. Its sticky stage
-      // therefore reaches the top as the bottom of the page reaches 38svh.
+      // Start the sticky stage relative to the bottom of the final interest.
       runway.style.marginTop = -CONTACT_START_AT_CONTENT_BOTTOM * viewport.svh + "px";
-      runway.style.height = (1 + CONTACT_SCROLL_LEN_VW) * viewport.svh + "px";
+      runway.style.height = (1 + ABOUT_CONTACT_SCROLL_LENGTH) * viewport.svh + "px";
       measureRunway();
     }
     function measureRunway() {
+      const rect = frame.getBoundingClientRect();
+      frameTop = rect.top - wrapper.getBoundingClientRect().top + wrapper.scrollTop;
+      frameHeight = rect.height;
       start = runway.offsetTop;
       // Account for rounding to whole scroll pixels so the last frame is exactly 1.
       distance = Math.max(1, wrapper.scrollHeight - wrapper.clientHeight - start);
@@ -141,6 +165,8 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     }
     function disconnect() {
       observer?.disconnect();
+      writing?.kill();
+      if (autograph) gsap.set(strokes, { clearProps: "strokeDasharray,strokeDashoffset,visibility" });
       scroll.current?.destroy();
       scroll.current = null;
       wrapper.removeEventListener("scroll", native);
@@ -163,14 +189,28 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
       engine.on("scroll", instance => paint(instance.scroll));
       gsap.ticker.add(tick);
       gsap.set(rows, { y: 40 });
+      // Only animate the pen paths. The ink outlines stay fixed.
+      if (autograph) gsap.set(strokes, { visibility: "hidden", strokeDasharray: "1 2", strokeDashoffset: 1 });
       observer = new IntersectionObserver(entries => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           observer?.unobserve(entry.target);
+          if (entry.target === autograph) {
+            writing = gsap.timeline({ delay: .12 });
+            for (const stroke of strokes) {
+              const { pause, duration, ease } = stroke.dataset;
+              writing.set(stroke, { visibility: "visible" }, "+=" + (pause ?? 0)).to(stroke, {
+                strokeDashoffset: 0, autoRound: false,
+                duration: Number(duration), ease: ease ?? "sine.inOut",
+              });
+            }
+            continue;
+          }
           gsap.to(entry.target, { y: 0, duration: .7, ease: "power3.out", clearProps: "transform" });
         }
       }, { root: wrapper });
       rows.forEach(row => observer!.observe(row));
+      if (autograph) observer.observe(autograph);
     }
     remeasure.current = measure;
     configure();
@@ -280,7 +320,12 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
           <h2 id="about-proficiency">{proficiency.label}</h2>
           <p className="about-statement">{proficiency.statement}</p>
           <div className="proficiency-content">
-            <img {...proficiency.image} loading="lazy" />
+            <div className="proficiency-portrait" onContextMenu={event => event.preventDefault()}>
+              <div className="portrait-crop">
+                <img {...proficiency.image} loading="lazy" draggable={false} />
+              </div>
+              {SHOW_SIGNATURE && <span className="portrait-signature" aria-hidden="true" dangerouslySetInnerHTML={{ __html: signature }} />}
+            </div>
             <div className="proficiency-groups">
               {proficiency.groups.map(({ title, items }) =>
                 <section key={title} data-rise>
@@ -296,13 +341,15 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
         <TechStack onDragChange={onStickerDrag} />
         <section className="about-list" aria-labelledby="about-interests">
           <h2 id="about-interests">{interests.label}</h2>
-          <ul role="list">
+          <ul role="list" ref={interestList}>
             {interests.items.map(({ title, sticker, detail }) =>
               <li key={sticker} data-rise>
-                <h3>
-                  {title}
-                  <img src={`/interests/${sticker}.svg`} alt="" className={sticker} draggable={false} />
-                </h3>
+                <h3>{title}</h3>
+                <button type="button" aria-label={`Move ${title} sticker`}
+                  className={`book-sticker ${sticker}`}
+                  onPointerLeave={event => { delete event.currentTarget.dataset.dropped; }}>
+                  <img className="decal" src={`/interests/${sticker}.svg`} alt="" draggable={false} />
+                </button>
                 <p>{detail}</p>
               </li>
             )}
@@ -311,7 +358,7 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
       </div>
       <div className="about-runway">
         <div className="about-stage">
-          <ContactSection axis="y" id="about-contact" progress={progress} onBackToTop={() => scrollToEdge(false)}
+          <ContactSection axis="y" progress={progress} resumeUrl={site.about.resumeUrl}
             notify={text => { notice.current = text; cursor(); }} />
         </div>
       </div>

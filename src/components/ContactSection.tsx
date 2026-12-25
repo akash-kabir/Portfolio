@@ -5,7 +5,15 @@ import { idle, prepareContact } from "../lib/warmup";
 import { viewport } from "../lib/viewport";
 import { contact } from "../data/site";
 
-function Arrow({ kind }: { kind: "copy" | "external" | "top" }) {
+function SplitRoll({ text }: { text: string }) {
+  return <span className="contact-roll" aria-hidden="true">
+    {Array.from(text, (letter, i) =>
+      <span key={i} style={{ animationDelay: i * 7 + "ms" }}>{letter}</span>
+    )}
+  </span>;
+}
+
+function Arrow({ kind }: { kind: "copy" | "external" | "top" | "download" }) {
   return (
     <span className="contact-arrow" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -20,6 +28,8 @@ function Arrow({ kind }: { kind: "copy" | "external" | "top" }) {
           </>
         ) : kind === "top" ? (
           <path d="M12 20V4m-7 7 7-7 7 7" />
+        ) : kind === "download" ? (
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
         ) : (
           <path className="external-symbol" d="M4 12h16m-7-7 7 7-7 7" />
         )}
@@ -54,15 +64,18 @@ export function useContactProgress() {
   }, []);
 }
 
-export function ContactSection({ axis, progress, onBackToTop, notify, id = "contact" }: {
+type ContactAction =
+  | { onBackToTop: () => void; resumeUrl?: never }
+  | { resumeUrl: string; onBackToTop?: never };
+
+export function ContactSection({ axis, progress, onBackToTop, resumeUrl, notify }: ContactAction & {
   axis: "x" | "y";
   progress: ReturnType<typeof useContactProgress>;
-  onBackToTop: () => void;
   notify: (s: string) => void;
-  id?: string;
 }) {
   const section = useRef<HTMLElement>(null);
-  const home = id === "contact";
+  const home = onBackToTop !== undefined;
+  const id = home ? "contact" : "about-contact";
   useLayoutEffect(() => {
     const root = section.current!.parentElement!;
     if (home) prepareContact(idle().then(() => bakeContact(root, viewport.h)));
@@ -138,8 +151,8 @@ export function ContactSection({ axis, progress, onBackToTop, notify, id = "cont
             <li>
               <span className="contact-rule" />
               <button type="button" data-face={home ? "(^_^)" : "(^o^)"} aria-label={"Copy " + contact.email} onClick={copy}>
-                <span className="contact-label">Email</span>
-                <span className="contact-value" ref={address}>{contact.email}</span>
+                <span className="contact-label"><SplitRoll text="Email" /></span>
+                <span className="contact-value" ref={address}><SplitRoll text={contact.email} /></span>
                 <Arrow kind="copy" />
               </button>
               <span ref={status} className="sr-only" aria-live="polite" />
@@ -147,20 +160,28 @@ export function ContactSection({ axis, progress, onBackToTop, notify, id = "cont
             {links.map(({ label, value, href }) => (
               <li key={label}>
                 <span className="contact-rule" />
-                <a data-face="(^o^)" href={href} target="_blank" rel="noopener noreferrer">
-                  <span className="contact-label">{label}</span>
-                  <span className="contact-value">{value}</span>
+                <a data-face="(^o^)" href={href} aria-label={label + " " + value} target="_blank" rel="noopener noreferrer">
+                  <span className="contact-label"><SplitRoll text={label} /></span>
+                  <span className="contact-value"><SplitRoll text={value} /></span>
                   <Arrow kind="external" />
                 </a>
               </li>
             ))}
             <li>
               <span className="contact-rule" />
-              <button type="button" data-face="(^o^)" onClick={onBackToTop}>
-                <span className="contact-label">Top</span>
-                <span className="contact-value">Back to top</span>
-                <Arrow kind="top" />
-              </button>
+              {home ? (
+                <button type="button" data-face="(^o^)" onClick={onBackToTop} aria-label="Back to top">
+                  <span className="contact-label"><SplitRoll text="Top" /></span>
+                  <span className="contact-value"><SplitRoll text="Back to top" /></span>
+                  <Arrow kind="top" />
+                </button>
+              ) : (
+                <a data-face="(^o^)" href={resumeUrl} download aria-label="Download resume (PDF)">
+                  <span className="contact-label"><SplitRoll text="Resume" /></span>
+                  <span className="contact-value"><SplitRoll text="Download resume" /></span>
+                  <Arrow kind="download" />
+                </a>
+              )}
               <span className="contact-rule last" />
             </li>
           </ul>

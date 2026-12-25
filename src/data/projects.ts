@@ -1,5 +1,3 @@
-import type { WorkSize } from "../lib/workLayout";
-
 export const PLAY_STORE_URL = ""; // paste the Play Store link here
 export const STUDIO_URL = ""; // paste the Kiazzen Studio page here when it is live
 
@@ -43,7 +41,6 @@ export type Project = {
   coverAlt?: string;
   poster?: string; // Supply the still image for a video cover.
   aspect?: string;
-  size?: WorkSize;
   links: ProjectLink[];
   description: string;
   meta?: { label: string; value: string }[];
@@ -60,7 +57,7 @@ export const coverDimensions: Record<string, { width: number; height: number }> 
 };
 
 // Replace each example with a real project. Use a unique slug.
-// Mobile uses aspect. Desktop cycles presets unless size is L, M, T, S, C43 or C11.
+// Mobile uses aspect. Desktop artwork always uses a 16:10 frame.
 export const projects: Project[] = [
   {
     title: "EduMate",
@@ -87,7 +84,6 @@ export const projects: Project[] = [
     cover: "/projects/edumate.webp",
     coverAlt: "EduMate project mockup",
     aspect: "4/3",
-    size: "M",
     links: [
       { label: "Google Play", state: "live", url: PLAY_STORE_URL },
       { label: "App Store", state: "soon", url: "" },

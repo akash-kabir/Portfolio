@@ -43,6 +43,7 @@ export function ProjectCard({
         <span className="caption-name">{project.title}</span>
         <span>{String(index + 1).padStart(2, "0")}.</span>
       </span>
+      <span className="project-preview" aria-hidden="true">{project.description}</span>
     </button>
   );
 }

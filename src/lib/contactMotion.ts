@@ -1,19 +1,20 @@
-import { projects } from "../data/projects";
-import { LAYOUT_SEED, packCards, parallaxX } from "./workLayout";
+import { packCards, parallaxX } from "./workLayout";
 import { bakeClouds, skyLuminance } from "./bakeContact";
 import { layoutEvent, viewport } from "./viewport";
 
 export const CONTACT_START_AT_CONTENT_RIGHT = .38;
-export const CONTACT_START_AT_CONTENT_BOTTOM = .38;
 export const CONTACT_SCROLL_LEN_VW = 1.15;
+// On About, begin while the last interest is readable. Give the wipe enough
+// travel to keep its leading edge clear of the text as both move upwards.
+export const CONTACT_START_AT_CONTENT_BOTTOM = .70;
+export const ABOUT_CONTACT_SCROLL_LENGTH = 1.5;
 const CLEAR_AT = -.02;
 
-// Cache track-space extents on layout. The same deterministic packer and
-// parallax math as the planes handle a wide card ending beyond later ones.
+// Match the gallery's card positions and account for caption widths.
 export function contactRun(work: HTMLElement, vertical: boolean, scrollPerWidth: number) {
   const L = vertical ? viewport.h : viewport.w;
   const elements = Array.from(work.querySelectorAll<HTMLElement>(".project-card"));
-  const rects = vertical ? [] : packCards(projects, L, viewport.h, LAYOUT_SEED).rects;
+  const rects = vertical ? [] : packCards(elements.length, L, viewport.h).rects;
   const extents: number[] = [];
   let bottom = 0;
   for (let i = 0; i < elements.length; i++) {
@@ -220,7 +221,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
       if (about) {
         for (let i = 0; i < 40; i++) {
           const c = i / 39;
-          const bottom = CONTACT_START_AT_CONTENT_BOTTOM - c * CONTACT_SCROLL_LEN_VW;
+          const bottom = CONTACT_START_AT_CONTENT_BOTTOM - c * ABOUT_CONTACT_SCROLL_LENGTH;
           console.assert(frontAt(c) - bottom >= .14, "Vertical contact gap failed", c);
         }
       }

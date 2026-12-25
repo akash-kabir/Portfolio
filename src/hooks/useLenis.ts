@@ -295,7 +295,9 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
             resizeTimer = window.setTimeout(repack, 150);
           }
           window.addEventListener("resize", resize);
-          const stops = ["hero", "paperReveal", "titleBloom", "workPan"];
+          // Land with a 4vw gutter so the first caption is fully in view.
+          master.addLabel("workStart", master.labels.workPan - .04 * secondsPerWidth);
+          const stops = ["hero", "paperReveal", "titleBloom", "workStart"];
           destinations.current = (index) => {
             if (index === 2 && !reduce) return edge;
             const trigger = master.scrollTrigger!;
@@ -303,7 +305,7 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
               index === 4
                 ? 1
                 : (master.labels[stops[index]] +
-                    (index === 2 || index === 3 ? 0.004 : 0)) /
+                    (index === 2 ? 0.004 : 0)) /
                   master.duration();
             return trigger.start + (trigger.end - trigger.start) * fraction;
           };

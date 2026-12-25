@@ -15,6 +15,7 @@ export const site = {
   projectTitle: ["Selected", "Project"] as const,
   aboutUrl: "#about",
   about: {
+    resumeUrl: "/Mirza-Akash-Kabir-Resume.pdf",
     eyebrow: "About / 2026",
     name: "Mirza Akash Kabir",
     greeting: "About",
@@ -26,7 +27,7 @@ export const site = {
     proficiency: {
       label: "Proficiency",
       statement: "I work where application development meets design systems: building apps that feel fast, calm, and consistent, and taking them all the way from idea to the app stores.",
-      image: { src: "/work-0.webp", alt: "" },
+      image: { src: "/mirza-portrait.webp?v=20241130", alt: "Mirza Akash Kabir overlooking a rocky landscape" },
       groups: [
         {
           title: "Development",
@@ -34,32 +35,51 @@ export const site = {
         },
         {
           title: "Design",
-          items: ["Mobile Interface", "Web Interface"],
+          items: ["Mobile Interface", "Web Interface", "Interaction Design"],
         },
       ],
     },
     stack: {
       label: "Tech stack",
-      // Append stickers here. The board grows with the collection.
-      items: [
-        { name: "Java", icon: "java" },
-        { name: "C", icon: "c" },
-        { name: "Dart", icon: "dart" },
-        { name: "Python", icon: "python" },
-        { name: "JavaScript", icon: "javascript" },
-        { name: "TypeScript", icon: "typescript" },
-        { name: "Go", icon: "go" },
-        { name: "Flutter", icon: "flutter" },
-        { name: "React", icon: "react" },
-        { name: "FastAPI", icon: "fastapi" },
-        { name: "Express.js", icon: "express" },
-        { name: "PostgreSQL", icon: "postgresql" },
-        { name: "MongoDB", icon: "mongodb" },
-        { name: "Redis", icon: "redis" },
-        { name: "SQLite", icon: "sqlite" },
-        { name: "Hive", icon: "hive" },
-        { name: "GitHub Actions", icon: "githubactions" },
-        { name: "Docker", icon: "docker" },
+      groups: [
+        {
+          title: "Language",
+          items: [
+            { name: "Java", icon: "java" },
+            { name: "C", icon: "c" },
+            { name: "Dart", icon: "dart" },
+            { name: "Python", icon: "python" },
+            { name: "JavaScript", icon: "javascript" },
+            { name: "TypeScript", icon: "typescript" },
+            { name: "Go", icon: "go" },
+          ],
+        },
+        {
+          title: "Framework",
+          items: [
+            { name: "Flutter", icon: "flutter" },
+            { name: "React", icon: "react" },
+            { name: "FastAPI", icon: "fastapi" },
+            { name: "Express.js", icon: "express" },
+          ],
+        },
+        {
+          title: "Database",
+          items: [
+            { name: "PostgreSQL", icon: "postgresql" },
+            { name: "MongoDB", icon: "mongodb" },
+            { name: "Redis", icon: "redis" },
+            { name: "SQLite", icon: "sqlite" },
+            { name: "Hive", icon: "hive" },
+          ],
+        },
+        {
+          title: "DevOps",
+          items: [
+            { name: "GitHub Actions", icon: "githubactions" },
+            { name: "Docker", icon: "docker" },
+          ],
+        },
       ],
     },
     interests: {
@@ -79,6 +99,11 @@ export const site = {
           title: "Architecture",
           sticker: "petronas",
           detail: "I like noticing the details that make a skyline recognizable. With the Petronas Twin Towers, my eye always goes straight to the skybridge.",
+        },
+        {
+          title: "Photography",
+          sticker: "camera",
+          detail: "I like photographing familiar streets just before sunset. Sometimes it’s a long shadow or a reflection in a shop window that makes me stop.",
         },
       ],
     },

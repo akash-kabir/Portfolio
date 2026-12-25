@@ -1,5 +1,5 @@
 import { projects } from "../data/projects";
-import { assertPacking, LAYOUT_SEED, packCards, parallaxX } from "./workLayout";
+import { assertPacking, packCards, parallaxX } from "./workLayout";
 import { prepareWork } from "./warmup";
 import { workGL } from "./workGL";
 import { viewport } from "./viewport";
@@ -138,7 +138,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
     lastScroll = NaN;
     dirty = true;
     if (desktop) {
-      const packed = packCards(projects, vw, vh, LAYOUT_SEED);
+      const packed = packCards(cards.length, vw, vh);
       trackWidth = packed.trackWidth;
       work.style.setProperty("--track-width", trackWidth + "px");
       for (let i = 0; i < cards.length; i++) {
