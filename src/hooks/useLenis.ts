@@ -1,4 +1,6 @@
-import { contactMotion, contactRun } from "../lib/contactMotion";
+import { views, setTheme } from "../lib/views";
+import type { useContactProgress } from "../components/ContactSection";
+import { contactRun } from "../lib/contactMotion";
 import { layoutEvent, viewport, restorePosition, toolbarInset } from "../lib/viewport";
 import { NORMALIZE_SCROLL_ON_TOUCH } from "../data/site";
 import { startup, warmupState } from "../lib/warmup";
@@ -24,7 +26,7 @@ export const weights = {
   peel: 0.68,
   peelFinish: 0.42,
 };
-export const panels = ["home", "about", "selected", "work", "contact"];
+export const panels = ["home", "intro", "selected", "work", "contact"];
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 // At the marked S/P pose the first card has crossed 32% of the viewport.
@@ -33,7 +35,8 @@ function exitDistance(entry: number, perViewport: number) {
   return perViewport * .32 * (1 - entry) / (.723 - entry);
 }
 
-export function useLenis(onProgress: (value: number) => void) {
+export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<typeof useContactProgress>) {
+  const settle = useRef(() => {});
   const workCards = useRef<ReturnType<typeof workMotion> | null>(null);
   const engine = useRef<Lenis | null>(null);
   const destinations = useRef<((index: number) => number) | null>(null);
@@ -51,8 +54,7 @@ export function useLenis(onProgress: (value: number) => void) {
         const { desktop, reduce } = ctx.conditions!;
         const track = document.querySelector<HTMLElement>(".track")!;
         const sections = panels.map((id) => document.getElementById(id)!);
-        const [, intro, , work, contact] = sections;
-        const wipe = contactMotion(contact, !desktop, !!reduce);
+        const [, intro, , work] = sections;
         sections[4] = document.getElementById("contact-space")!;
         const title = document.querySelector<HTMLElement>(".title-panel")!;
         const paper = document.querySelector<HTMLElement>(".paper-reveal")!;
@@ -80,6 +82,7 @@ export function useLenis(onProgress: (value: number) => void) {
           virtualScroll: () => warmupState.revealed,
         });
         engine.current = lenis;
+        if (views.paused || views.phase !== "idle") lenis.stop();
         // Only the bloom can hold the scroll. After it finishes, each scroll
         // delta moves the letters or the cards by that amount in either direction.
         function handoff() {
@@ -110,6 +113,7 @@ export function useLenis(onProgress: (value: number) => void) {
         }
         lenis.on("scroll", handoff);
         const tick = (time: number, elapsedMs: number) => {
+          if (views.paused) return;
           lenis.raf(time * 1000);
           if (desktop || scrollY <= run.stop) cards.tick(time, elapsedMs, trackX(), approach.peel);
           wipe.tick(elapsedMs);
@@ -121,18 +125,14 @@ export function useLenis(onProgress: (value: number) => void) {
           lastPeel = -1,
           lastContact = -1,
           lastVisit = -1;
-        const theme = viewport.isTouch ? document.createElement("meta") : null;
-        if (theme) {
-          theme.name = "theme-color";
-          document.head.append(theme);
-        }
         let lastBloom = 0, reversing = false, lastGrowthTarget = -1;
         function paint() {
           const x = trackX();
           const { paper: reveal, contact: ending, exit } = approach;
-          if (theme) {
+          if (viewport.isTouch) {
             const color = ending >= .9 ? "#5d74cb" : reveal >= .5 ? "#f7f7f7" : "#4a9fd8";
-            if (theme.content !== color) theme.content = color;
+            views.homeColor = color;
+            if (views.view === "home") setTheme(color);
           }
           skyState.progress = Math.min(1, x) + 0.18 * reveal;
           skyState.velocity = lenis.velocity;
@@ -233,6 +233,11 @@ export function useLenis(onProgress: (value: number) => void) {
               onRefresh: paint,
             },
           });
+          settle.current = () => {
+            ScrollTrigger.update();
+            if (!reduce) master.scrollTrigger?.getTween()?.progress(1);
+            paint();
+          };
           function segment(
             name: keyof typeof weights,
             values: gsap.TweenVars,
@@ -415,6 +420,7 @@ export function useLenis(onProgress: (value: number) => void) {
           }
           destinations.current = (i) => i === 4 ? endY + toolbarInset()
             : i === 2 ? edge + toolbarInset() : sections[i].offsetTop;
+          settle.current = update;
           window.addEventListener("scroll", update, { passive: true });
           update();
           cleanup = () => {
@@ -429,8 +435,7 @@ export function useLenis(onProgress: (value: number) => void) {
         paint();
         return () => {
           cleanup();
-          theme?.remove();
-          wipe.dispose();
+          settle.current = () => {};
           cards.dispose();
           workCards.current = null;
           gsap.ticker.remove(tick);
@@ -442,7 +447,7 @@ export function useLenis(onProgress: (value: number) => void) {
       },
     );
     return () => mm.revert();
-  }, [onProgress]);
+  }, [onProgress, wipe]);
   function go(index: number, immediate = false) {
     const to = destinations.current?.(index);
     if (to !== undefined)
@@ -455,5 +460,5 @@ export function useLenis(onProgress: (value: number) => void) {
           immediate || matchMedia("(prefers-reduced-motion:reduce)").matches,
       });
   }
-  return { go, engine, workCards };
+  return { go, engine, workCards, settle };
 }

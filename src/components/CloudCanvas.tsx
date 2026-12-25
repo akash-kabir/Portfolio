@@ -13,6 +13,7 @@ import {
   TextureLoader,
   type Texture,
 } from "three";
+import { views } from "../lib/views";
 import { skyState } from "../lib/skyState";
 import plateFragment from "../shaders/skyPlate.frag?raw";
 import cloudFragment from "../shaders/cloud.frag?raw";
@@ -203,13 +204,13 @@ function Field({ maps }: { maps: Texture[] }) {
     void prepare().catch(() => finishSky());
     const tick = (t: number, dt: number) => {
       if (
-        disposed ||
+        disposed || views.paused ||
         document.hidden ||
         document.body.dataset.covered === "true"
       )
         return;
       const active =
-        Math.abs(progress.current - skyState.progress) > 0.0001 ||
+        skyState.dive > 0 || Math.abs(progress.current - skyState.progress) > 0.0001 ||
         performance.now() - lastInput.current < 550;
       if (!active && t - last < 1 / 30 - 0.001) return;
       last = t;
@@ -257,10 +258,11 @@ function Field({ maps }: { maps: Texture[] }) {
     const mouseWorld = 2 * bankDepth * halfHeight * aspect * (32 / 1920);
     camera.position.set(
       p * widthAtFocus * 1.6 - m.sx * mouseWorld,
-      p * 0.04 * (2 * bankDepth * halfHeight) - m.sy * mouseWorld * 0.4,
+      p * 0.04 * (2 * bankDepth * halfHeight) - m.sy * mouseWorld * 0.4
+        - skyState.dive * 1.1 * 2 * halfHeight * (bankDepth - p * .12 * (farDepth - bankDepth)),
       originZ - p * 0.12 * (farDepth - bankDepth),
     );
-    camera.rotation.x = (p * Math.PI) / 60;
+    camera.rotation.x = (p * Math.PI) / 60 - skyState.dive * 8 * Math.PI / 180;
     cloudUniforms.time.value += Math.min(dt, 0.06);
     cloudUniforms.haze.value = 0.14 * p;
     plates[0].uniforms.haze.value = 0.14 * p;

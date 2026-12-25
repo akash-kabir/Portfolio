@@ -14,7 +14,7 @@ export function measureLabels(titles: string[]) {
   probe.className = "cursor";
   probe.style.cssText = "visibility:hidden;left:-10000px;width:max-content;transition:none";
   document.body.append(probe);
-  for (const text of [...sectionFaces, "(^o^)", "copied!", ...titles]) {
+  for (const text of [...sectionFaces, "(^o^)", "copied!", "Drag me", "(•ᴗ•)", ...titles]) {
     if (widths.has(text)) continue;
     probe.textContent = text;
     widths.set(text, Math.ceil(probe.getBoundingClientRect().width));

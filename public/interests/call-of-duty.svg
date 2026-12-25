@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 116" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="steel" x2=".7" y2="1">
+      <stop stop-color="#edf0e8"/><stop offset=".45" stop-color="#858b83"/><stop offset="1" stop-color="#3e433c"/>
+    </linearGradient>
+    <path id="tag" d="M17 23h91l12 12v47l-12 12H17L7 84V33Z"/>
+    <path id="outline" d="M17 23h63Q92 0 111 10q21 8 14 33l5 37-9 13-90 15-14-14L7 84V33Z"/>
+  </defs>
+  <use href="#outline" transform="translate(0 3)" fill="#0002" stroke="#0002" stroke-width="10"/>
+  <use href="#outline" fill="white" stroke="white" stroke-width="10"/>
+  <path d="M20 45l89-17 12 9 9 43-9 13-90 15-12-9-9-42Z" fill="url(#steel)" stroke="#262926" stroke-width="3"/>
+  <path d="M29 101l87-14 7-8" stroke="#dae0d6" stroke-width="2"/>
+  <use href="#tag" fill="#171916" stroke="#272822" stroke-width="4"/>
+  <use href="#tag" stroke="url(#steel)" stroke-width="3"/>
+  <path d="M15 36l7-7h70" stroke="#ffffff42" stroke-width="2"/>
+  <circle cx="108" cy="35" r="5" fill="#050604" stroke="#a8aaa0" stroke-width="2"/>
+  <path d="M83 21Q99-1 118 15q12 13-8 20" stroke="#474943" stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 7"/>
+  <path d="M83 20Q99-2 118 14q12 13-8 20" stroke="#bec2b8" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 7"/>
+  <g fill="#fffef4" font-family="Arial Black,Arial,sans-serif" font-weight="900" stroke="#fffef4" stroke-width="1.2">
+    <text x="21" y="54" font-size="29" textLength="58" lengthAdjust="spacingAndGlyphs">CALL</text>
+    <text x="81" y="54" font-size="21" textLength="22" lengthAdjust="spacingAndGlyphs">OF</text>
+    <text x="21" y="82" font-size="34" textLength="82" lengthAdjust="spacingAndGlyphs">DUTY</text>
+  </g>
+  <path d="M23 86h33m13 0h32" stroke="#e2ae35" stroke-width="3"/>
+  <path fill="#e2ae35" d="M62 82l1 3h4l-3 2 1 3-3-2-3 2 1-3-3-2h4Z"/>
+</svg>

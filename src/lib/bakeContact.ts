@@ -58,8 +58,8 @@ export function skyLuminance(y: number) {
   return .2126*r + .7152*g + .0722*b;
 }
 
-function bakeOrb() {
-  const canvas = document.getElementById("contact-orb") as HTMLCanvasElement;
+function bakeOrb(root: HTMLElement) {
+  const canvas = root.querySelector<HTMLCanvasElement>(".contact-orb")!;
   const ctx = canvas.getContext("2d")!;
   const r = SIZE / 2;
   const paint = ctx.createRadialGradient(r, r, 0, r, r, r);
@@ -111,17 +111,17 @@ function tinted(image: HTMLImageElement) {
   return tile;
 }
 
-export async function bakeClouds() {
+export async function bakeClouds(root: HTMLElement, height: number) {
   const [bank, puff] = await Promise.all(["/sky-bank.webp", "/cloud.webp"].map(async src => {
     const image = new Image();
     image.src = src;
     await image.decode();
     return tinted(image);
   }));
-  const canvas = document.getElementById("contact-clouds") as HTMLCanvasElement;
+  const canvas = root.querySelector<HTMLCanvasElement>(".contact-clouds")!;
   const dpr = Math.min(devicePixelRatio, 1.5);
   const w = canvas.width = Math.round(1.3 * viewport.w * dpr);
-  const h = canvas.height = Math.round(viewport.h * dpr);
+  const h = canvas.height = Math.round(height * dpr);
   const ctx = canvas.getContext("2d")!;
   let seed = 137;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -147,14 +147,14 @@ export async function bakeClouds() {
   ctx.drawImage(bank, 0, .32*h, w, .68*h);
 }
 
-export function bakeContact() {
-  bakeOrb();
+export function bakeContact(root: HTMLElement, height: number) {
+  bakeOrb(root);
   const samples = stops.flatMap(([y], i) => {
     const next = stops[i+1]?.[0] ?? y;
     return [y, (y+next)/2].map(t => `rgb(${skyRGB(t).join(" ")}) ${100*t}%`);
   });
-  document.getElementById("contact-sky")!.style.backgroundImage =
+  root.querySelector<HTMLElement>(".contact-sky")!.style.backgroundImage =
     "radial-gradient(circle at 72% 90%, rgba(255,232,180,.85), rgba(255,232,180,0) calc(.38 * var(--long-side)))," +
     `linear-gradient(to bottom in srgb, ${samples.join(",")})`;
-  return bakeClouds();
+  return bakeClouds(root, height);
 }

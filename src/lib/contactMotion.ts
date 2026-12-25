@@ -4,6 +4,7 @@ import { bakeClouds, skyLuminance } from "./bakeContact";
 import { layoutEvent, viewport } from "./viewport";
 
 export const CONTACT_START_AT_CONTENT_RIGHT = .38;
+export const CONTACT_START_AT_CONTENT_BOTTOM = .38;
 export const CONTACT_SCROLL_LEN_VW = 1.15;
 const CLEAR_AT = -.02;
 
@@ -85,17 +86,21 @@ function rowContrast(y: number) {
 }
 
 export function contactMotion(section: HTMLElement, vertical: boolean, reduce: boolean) {
-  const orb = document.getElementById("contact-orb")!;
-  const sky = document.getElementById("contact-sky")!;
-  const clouds = document.getElementById("contact-clouds")!;
-  const heading = document.getElementById("contact-heading")!;
+  const root = section.parentElement!;
+  const about = root.classList.contains("about-stage");
+  const sceneHeight = () => about ? viewport.svh : viewport.h;
+  const orb = root.querySelector<HTMLElement>(".contact-orb")!;
+  const sky = root.querySelector<HTMLElement>(".contact-sky")!;
+  const clouds = root.querySelector<HTMLElement>(".contact-clouds")!;
+  const heading = section.querySelector("h2")!;
   const copy = section.querySelector<HTMLElement>(".contact-copy")!;
   const list = section.querySelector<HTMLElement>(".contact-index")!;
   const words = Array.from(heading.querySelectorAll<HTMLElement>(".contact-word"));
   const rows = Array.from(list.querySelectorAll<HTMLElement>("button,a"));
   const rules = Array.from(list.querySelectorAll<HTMLElement>(".contact-rule"));
   const footer = section.querySelector("footer")!;
-  const track = document.querySelector<HTMLElement>(".world")!;
+  const track = about ? root.closest("main")!.querySelector<HTMLElement>(".about-page")!
+    : root.querySelector<HTMLElement>(".world")!;
   const state = { c: 0, q: 0, front: 0, covered: false, contentRight: Infinity, gap: 0, skyOpacity: 0 };
   let L = 0, W = 0, start = 0, footerStart = 0;
   let driftTime = 0, pointer = 0, target = 0;
@@ -108,7 +113,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   function cloudPosition() {
     const drift = reduce ? 0 : 1.5 * Math.sin(driftTime * Math.PI / 20);
     const rise = reduce ? 0 : 14 * (1 - clamp((state.c - .62) / .33)) ** 3;
-    clouds.style.transform = `translate3d(${drift + pointer}vw,${rise * viewport.h / 100}px,0)`;
+    clouds.style.transform = `translate3d(${drift + pointer}vw,${rise * sceneHeight() / 100}px,0)`;
   }
   function tick(ms: number) {
     if (reduce || state.c < .98 || document.hidden) return;
@@ -120,7 +125,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   function setEdge(right: number) {
     if (state.contentRight === right) return;
     state.contentRight = right;
-    document.body.classList.toggle("work-cleared", right <= CLEAR_AT * L + .001);
+    if (!about) document.body.classList.toggle("work-cleared", right <= CLEAR_AT * L + .001);
     if (!state.c) positionOrb(0);
     state.gap = state.front - right;
   }
@@ -131,11 +136,11 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     const a = RADIUS * L * growth, b = CROSS / CORE * W * growth;
     // Roll the first 2% into view only as the work edge reaches the start.
     const lead = !c && !reduce ? Math.min(.03*L,
-      Math.max(0, state.contentRight - CONTACT_START_AT_CONTENT_RIGHT*L)) : 0;
+      Math.max(0, state.contentRight - (about ? CONTACT_START_AT_CONTENT_BOTTOM : CONTACT_START_AT_CONTENT_RIGHT)*L)) : 0;
     const front = frontAt(t)*L + lead;
     const center = front + a;
     const sx = (vertical ? b : a) / (viewport.isTouch ? viewport.w / 2 : 512);
-    const sy = (vertical ? a : b) / (viewport.isTouch ? viewport.h / 2 : 512);
+    const sy = (vertical ? a : b) / (viewport.isTouch ? sceneHeight() / 2 : 512);
     state.front = front;
     state.gap = front - state.contentRight;
     state.covered = (center / (growth * ALONG * L))**2 + (.5 / (growth * CROSS))**2 <= 1;
@@ -171,7 +176,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     section.style.visibility = q > 0 ? "visible" : "hidden";
     if (section.inert !== (q < .9)) section.inert = q < .9;
     section.setAttribute("aria-hidden", String(q < .9));
-    document.body.classList.toggle("contact-covered", c >= .90);
+    if (!about) document.body.classList.toggle("contact-covered", c >= .90);
     track.inert = c >= .85;
   }
 
@@ -181,7 +186,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   function resize() {
     // CSS can switch line counts before GSAP replaces the breakpoint context.
     const narrow = viewport.w < 768;
-    if (!viewport.isTouch && vertical !== narrow) return;
+    if (!about && !viewport.isTouch && vertical !== narrow) return;
     if (wasNarrow !== narrow) {
       heading.style.fontSize = "100px";
       const measured = narrow ? heading.querySelector<HTMLElement>(".contact-line")! : heading;
@@ -190,7 +195,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     }
     const lineHeight = narrow ? 2 * .92 : .95;
     const w = section.clientWidth, h = viewport.svh;
-    L = vertical ? viewport.h : w;
+    L = vertical ? sceneHeight() : w;
     W = vertical ? w : viewport.h;
     section.classList.remove("footer-in-flow");
     const gap = parseFloat(getComputedStyle(list).marginTop);
@@ -202,7 +207,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     // A narrow portrait column can leave the first row in the darker blue.
     // Move the block down just enough to keep the plum type on lilac.
     const firstCenter = height + gap + rows[0].offsetHeight / 2;
-    const preferred = Math.max(72, Math.min(150, h * .12), viewport.h*.37 - firstCenter);
+    const preferred = Math.max(72, Math.min(150, h * .12), sceneHeight()*.37 - firstCenter);
     const anchor = Math.max(.10*h, Math.min(preferred, .46*h - height, space - height));
     section.style.setProperty("--anchor", anchor + "px");
     const base = copy.offsetTop;
@@ -212,12 +217,19 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     footerStart = L - (vertical ? footer.offsetTop : footer.offsetLeft);
 
     if (import.meta.env.DEV) {
+      if (about) {
+        for (let i = 0; i < 40; i++) {
+          const c = i / 39;
+          const bottom = CONTACT_START_AT_CONTENT_BOTTOM - c * CONTACT_SCROLL_LEN_VW;
+          console.assert(frontAt(c) - bottom >= .14, "Vertical contact gap failed", c);
+        }
+      }
       const top = (base + heading.offsetTop) / h, bottom = top + height/h;
-      const light = [skyLuminance(top*h/viewport.h), skyLuminance(bottom*h/viewport.h)];
+      const light = [skyLuminance(top*h/sceneHeight()), skyLuminance(bottom*h/sceneHeight())];
       console.info("Contact headline luminance", ...light);
       console.assert(Math.max(...light) <= .30, "Contact sky too bright", light);
       console.assert(top >= .10 - 1/h && bottom <= .46 + 1/h, "Contact heading outside band", top, bottom);
-      const contrasts = rows.map(row => rowContrast((base + row.parentElement!.offsetTop + row.offsetHeight/2) / viewport.h));
+      const contrasts = rows.map(row => rowContrast((base + row.parentElement!.offsetTop + row.offsetHeight/2) / sceneHeight()));
       console.info("Contact row contrast", ...contrasts);
       console.assert(contrasts.every(r => r >= 4.5), "Contact row contrast below 4.5", contrasts);
       for (let i = 0; i < 40; i++) {
@@ -232,32 +244,32 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   const dev = window as Window & { __contact?: typeof state };
   resize();
   if (import.meta.env.DEV) {
-    dev.__contact = state;
+    if (!about) dev.__contact = state;
     console.assert(frontAt(.8) <= -.1 && ((frontAt(1)+RADIUS)/ALONG)**2 + (.5/CROSS)**2 <= 1,
       "Contact core does not cover the viewport");
     for (let el: HTMLElement | null = copy; el; el = el.parentElement) {
       const style = getComputedStyle(el);
       console.assert(style.backgroundColor === "rgba(0, 0, 0, 0)" && style.backgroundImage === "none",
         "Opaque contact wrapper", el);
-      if (el.id === "root") break;
+      if (el === root || el.id === "root") break;
     }
   }
   function relayout() {
     resize();
-    if (viewport.isTouch) void bakeClouds();
+    if (viewport.isTouch) void bakeClouds(root, sceneHeight());
   }
   window.addEventListener(layoutEvent, relayout);
   window.addEventListener("pointermove", move, { passive: true });
   document.documentElement.addEventListener("pointerleave", leave);
   return {
-    paint, setEdge, tick,
+    paint, setEdge, tick, resize,
     dispose() {
       window.removeEventListener(layoutEvent, relayout);
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
-      document.body.classList.remove("contact-covered", "work-cleared");
+      if (!about) document.body.classList.remove("contact-covered", "work-cleared");
       track.inert = false;
-      if (import.meta.env.DEV) delete dev.__contact;
+      if (import.meta.env.DEV && !about) delete dev.__contact;
     },
   };
 }

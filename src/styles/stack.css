@@ -1,0 +1,137 @@
+.tech-stack {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  margin-top: var(--space);
+  min-height: var(--small-height);
+  display: grid;
+  place-items: center;
+  --sticker-size: min(clamp(84px, 8vw, 150px), calc(.155 * var(--small-height)));
+}
+.tech-stack::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--paper), transparent 19% 81%, var(--paper)),
+    radial-gradient(circle, #0b0b0b1a .8px, transparent 1.1px) center / 15px 15px;
+}
+#about-stack {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  pointer-events: none;
+  user-select: none;
+  color: #0b0b0b;
+  font: 400 30.6cqw/.9 var(--display);
+  padding-inline-end: .03em;
+  letter-spacing: -.03em;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  /* Preserve space around the lettering in shallow windows. */
+  .tech-stack { min-height: max(var(--small-height), min(54vw, 912px, calc(2 * var(--small-height)))); }
+}
+@media (max-width: 767px) {
+  .tech-stack {
+    display: block;
+    --sticker-size: min(26vw, calc(.20 * var(--small-height)));
+    height: max(calc(1.44 * var(--small-height)), calc(9.6 * var(--sticker-size)));
+  }
+  #about-stack {
+    position: sticky;
+    font-size: min(64cqw, calc(.48 * var(--small-height)));
+    line-height: .86;
+    /* Two fitted lines, .86em and .86 × .93em, centered in the stable viewport. */
+    top: calc((var(--small-height) - 1.66em) / 2);
+  }
+  #about-stack span { display: block; }
+  #about-stack span + span { font-size: .93em; }
+}
+.stack-stickers {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.book-sticker {
+  position: absolute;
+  display: block;
+  width: var(--sticker-size);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  scroll-margin-block: 100px;
+}
+.sticker-landing, .decal {
+  position: absolute;
+  width: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tech-stack:not([data-landed]) .sticker-landing { opacity: 0; }
+}
+.decal {
+  overflow: visible;
+  transform: rotate(var(--angle));
+}
+/* Reflect the loose corner across the same diagonal as the cut. */
+.sticker-crease {
+  transform: translate(var(--peel, 0px), var(--peel, 0px));
+}
+.decal-back {
+  --offset: calc(2 * var(--peel, 0px));
+  transform: translate(var(--offset), var(--offset)) matrix(0,-1,-1,0,0,0);
+}
+.book-sticker:focus-visible { z-index: 10000 !important; }
+@media (hover: hover) and (pointer: fine) {
+  .book-sticker:hover { z-index: 10001 !important; }
+}
+.book-sticker[data-held] { --peel: 33px; cursor: grabbing; z-index: 10002 !important; will-change: transform; }
+@media (prefers-reduced-motion: no-preference) {
+  .book-sticker::before {
+    content: "";
+    position: absolute;
+    inset: 4% -18% -30%;
+    background: radial-gradient(ellipse closest-side, #2d211d52, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .18s;
+  }
+  .decal {
+    transition: transform .36s cubic-bezier(.2, 1.65, .35, 1);
+  }
+  .sticker-crease, .decal-back { transition: transform .38s cubic-bezier(.22, 1, .36, 1); }
+  .book-sticker:focus-visible { --peel: 33px; }
+  @media (hover: hover) and (pointer: fine) {
+    .book-sticker:hover:where(:not([data-dropped])) { --peel: 33px; }
+    .book-sticker:hover:where(:not([data-dropped])) .decal { transform: translateY(-3px) rotate(var(--angle)); }
+  }
+  .book-sticker[data-held]::before { opacity: 1; }
+  .book-sticker[data-held] .decal {
+    transform: translateY(-7px) scale(1.085) rotate(var(--tilt, 0deg));
+    transition: transform .13s ease-out;
+  }
+  .tech-stack[data-hint="peel"] li:first-child .book-sticker .sticker-crease {
+    animation: hint-cut 1.25s ease-in-out;
+  }
+  .tech-stack[data-hint="peel"] li:first-child .book-sticker .decal-back {
+    animation: hint-fold 1.25s ease-in-out;
+  }
+  @keyframes hint-cut {
+    40%, 55% { transform: translate(40px, 40px); }
+  }
+  @keyframes hint-fold {
+    40%, 55% { transform: translate(80px, 80px) matrix(0,-1,-1,0,0,0); }
+  }
+}

@@ -1,4 +1,3 @@
-import { bakeContact } from "./bakeContact";
 import { bakeAtlas } from "./botanicalAtlas";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { projects } from "../data/projects";
@@ -9,6 +8,9 @@ export const warmupState = {
   priming: false,
 };
 const preparations: Promise<unknown>[] = [];
+export function prepareContact(task: Promise<void>) {
+  preparations.push(task);
+}
 export const startup = new EventTarget();
 export let finishSky: () => void;
 const skyReady = new Promise<void>((resolve) => {
@@ -83,7 +85,7 @@ async function prepare() {
   measureLabels(projects.map(project => project.title));
   ScrollTrigger.refresh();
   const tasks = preparations.splice(0);
-  tasks.push(skyReady, idle().then(bakeContact));
+  tasks.push(skyReady);
   if (startWork) tasks.push(startWork());
   startWork = undefined;
   // Decode the actual card elements. The sky renderer owns its GPU textures.
@@ -102,7 +104,7 @@ async function prepare() {
 async function start(position: () => void) {
   try {
     // Repeat visits still prepare the artwork and GPU in the background.
-    await within(prepare(), skipLoader ? 0 : deadline - performance.now());
+    await within(prepare(), document.documentElement.classList.contains("direct-about") ? 1500 : skipLoader ? 0 : deadline - performance.now());
     ScrollTrigger.refresh();
     position();
     ScrollTrigger.update();
@@ -119,6 +121,13 @@ async function start(position: () => void) {
     document.getElementById("root")!.inert = false;
     loader.remove();
   }
+}
+
+export function revealDirectAbout() {
+  measureLabels([]);
+  document.documentElement.classList.remove("warming");
+  document.getElementById("root")!.inert = false;
+  loader.remove();
 }
 
 export function warmup(position: () => void) {

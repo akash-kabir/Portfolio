@@ -223,6 +223,29 @@ button:focus-visible,
 .intro-copy {
   max-width: 720px;
 }
+.intro-lift { min-width: 0; }
+.in-about, .diving, .diving #about { overflow: hidden; }
+.diving #root, .diving #root * { pointer-events: none !important; }
+#home-view[aria-hidden="true"], #home-view[aria-hidden="true"] * {
+  visibility: hidden !important;
+  animation-play-state: paused;
+}
+.dive-cloud {
+  position: fixed;
+  top: 0;
+  left: -10vw;
+  width: 120vw;
+  height: calc(2.6 * var(--large-height));
+  max-width: none;
+  z-index: 90;
+  pointer-events: none;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .diving:not(.in-about) #about { visibility: hidden; }
+}
+.direct-about .greeting > span, .direct-about .rise { animation: none; }
+.direct-about .mask > span { transition: none; }
 .intro p {
   font-size: clamp(23px, 2.25vw, 36px);
   line-height: 1.24;
@@ -317,7 +340,7 @@ button:focus-visible,
     height: var(--small-height);
   }
 }
-#contact-orb {
+.contact-orb {
   position: fixed;
   top: 0;
   left: 0;
@@ -329,8 +352,8 @@ button:focus-visible,
   pointer-events: none;
   z-index: 5;
 }
-#contact-sky,
-#contact-clouds {
+.contact-sky,
+.contact-clouds {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -339,7 +362,7 @@ button:focus-visible,
   z-index: 6;
   opacity: 0;
 }
-#contact-clouds {
+.contact-clouds {
   width: 130vw;
   max-width: none;
   left: -15vw;
@@ -581,9 +604,11 @@ button:focus-visible,
 .project-lightbox::backdrop {
   background: var(--paper);
 }
-.overlay {
+.overlay, #about {
   --gutter: clamp(20px, 4vw, 72px);
   --pin-top: clamp(72px, .09 * var(--small-height), 112px);
+}
+.overlay {
   --image-gap: clamp(20px, 2.4vw, 40px);
   padding: 0;
   overflow: hidden auto;
@@ -600,7 +625,7 @@ button:focus-visible,
   /* Lenis supplies the sticky header offset when focusing a link or image. */
   scroll-padding-top: 0;
 }
-.overlay :is(a, button):focus-visible {
+:is(.overlay, #about) :is(a, button):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -619,8 +644,10 @@ button:focus-visible,
   min-height: 44px;
   font: 14px Geist, Arial, sans-serif;
 }
-.project-page {
+.project-page, .about-page {
   width: min(100% - 2 * var(--gutter), 1560px);
+}
+.project-page {
   margin: 24px auto 0;
   padding-bottom: clamp(40px, 5vw, 80px);
   display: grid;
@@ -736,7 +763,7 @@ button:focus-visible,
     --label-floor: 9.6px;
   }
 }
-.project-section :is(h2, dd, p, a) {
+.project-section :is(h2, dd, p, a), .about-page {
   font-family: "Project Geist", Geist, Arial, sans-serif;
   font-weight: 500;
 }
@@ -1139,14 +1166,14 @@ button:focus-visible,
   .track .hero {
     height: var(--small-height);
   }
-  .sky, .paper-viewport, #work-gl, #contact-orb, #contact-sky,
+  .sky, .paper-viewport, #work-gl, .contact-orb, .contact-sky,
   .contact, .title-panel.panel, #root::after {
     position: fixed;
     inset: 0 auto auto 0;
     width: 100%;
     height: var(--large-height);
   }
-  .sky, .paper-viewport, #contact-sky, #root::after {
+  .sky, .paper-viewport, .contact-sky, #root::after {
     min-height: 100dvh;
   }
   .paper-viewport {

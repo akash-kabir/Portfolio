@@ -1,154 +1,184 @@
-import { fontsReady, warmup, warmupState } from "./lib/warmup";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
-
-import { cardPointer, Cursor, sectionFaces, setFace } from "./components/Cursor";
-import { HeroName } from "./components/HeroName";
-import { ProjectTitle } from "./components/ProjectTitle";
-import { PaperReveal } from "./components/PaperReveal";
-import { Intro } from "./components/Intro";
-import { SkyClouds } from "./components/SkyClouds";
-import { WorkGrid } from "./components/WorkGrid";
-import { ProjectOverlay } from "./components/ProjectOverlay";
-import { ContactReveal } from "./components/ContactReveal";
-import { useLenis, panels } from "./hooks/useLenis";
-import { projects, type Project } from "./data/projects";
 import "./styles/tokens.css";
 import "./styles/site.css";
+import { createRef } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { Cursor, clearLabel, setFace } from "./components/Cursor";
+import { fontsReady, idle, revealDirectAbout } from "./lib/warmup";
+import { directAbout, setTheme, views, type View } from "./lib/views";
+import { dive, prepareSweep } from "./lib/dive";
+import type { AboutHandle } from "./About";
+import type { HomeHandle } from "./Home";
 
-const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-const saved = navigation?.type === "reload" ? history.state?.portfolioProject : null;
-const restored = projects.find(p => p.slug === saved?.slug) ?? null;
+const homeTitle = document.title;
+const host = document.getElementById("root")!;
+const root = createRoot(host);
+const home = createRef<HomeHandle>(), about = createRef<AboutHandle>();
+let Home: typeof import("./Home").Home | undefined;
+let About: typeof import("./About").About | undefined;
+let savedY: number | undefined;
+let returnPanel: "home" | "work" | undefined;
+let pushed = false, pending: View | undefined;
+let booting = true;
+const route = (): View => location.hash === "#about" ? "about" : "home";
+const preload = () => { void import("./About").catch(() => {}); };
 
-function App() {
-  const [project, setProject] = useState<Project | null>(restored);
-  const section = useRef(0),
-    face = useRef(""),
-    notice = useRef("");
-  const paintCursor = () => {
-    setFace(notice.current || face.current || sectionFaces[section.current]);
-  };
-  const opener = useRef<HTMLElement | null>(null);
+function render() {
+  flushSync(() => root.render(<>
+    {Home && <Home ref={home} open={open} preload={preload} />}
+    {About && <About ref={about} close={close} />}
+    <Cursor />
+  </>));
+}
 
-  const update = useCallback((p: number) => {
-    if (warmupState.priming) return;
+function showHome(show: boolean) {
+  const node = document.getElementById("home-view");
+  if (!node) return;
+  node.inert = !show;
+  node.setAttribute("aria-hidden", String(!show));
+}
 
-    section.current = Math.max(0, Math.min(3, Math.round(p)));
-    paintCursor();
-  }, []);
-  const { go, engine, workCards } = useLenis(update);
-  function navigate(i: number) {
-    go(i);
-    history.replaceState(null, "", "#" + panels[i]);
+function showAbout(show: boolean) {
+  const node = document.getElementById("about")!;
+  node.inert = !show;
+  node.setAttribute("aria-hidden", String(!show));
+}
+
+function select(view: View) {
+  const entering = view === "about";
+  views.view = view;
+  views.paused = entering;
+  showHome(!entering);
+  document.documentElement.classList.toggle("in-about", entering);
+  document.title = entering ? "About, Mirza Akash Kabir" : homeTitle;
+  setTheme(entering ? "#f7f7f7" : views.homeColor);
+}
+
+function open() {
+  if (views.phase !== "idle" || views.view === "about") return;
+  history.pushState(null, "", "#about");
+  pushed = true;
+  void change("about");
+}
+
+function close(panel?: "home" | "work") {
+  if (views.phase !== "idle" || views.view !== "about") return;
+  returnPanel = panel;
+  if (pushed) history.back();
+  else {
+    if (!panel) history.replaceState(null, "", "#home");
+    void change("home");
   }
-  useEffect(() => {
-    let frame = 0;
-    function alignHash() {
-      const index = panels.indexOf(location.hash.slice(1));
-      if (index < 0) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        engine.current?.resize();
-        go(index, true);
-      });
-    }
-    void warmup(() => {
-      const index = panels.indexOf(location.hash.slice(1));
-      engine.current?.resize();
-      if (restored) {
-        // Restore the gallery behind the new dialog, never its internal scroll.
-        if (saved.width === innerWidth && saved.height === innerHeight && Number.isFinite(saved.y))
-          engine.current?.scrollTo(saved.y, { immediate: true, force: true });
-        else go(panels.indexOf("work"), true);
-        opener.current = document.querySelector(`.project-card[data-slug="${restored.slug}"]`);
-        engine.current?.stop();
-        document.body.style.overflow = "hidden";
-        workCards.current?.overlay(restored.slug);
-      } else go(Math.max(0, index), true);
-    });
-    window.addEventListener("hashchange", alignHash);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("hashchange", alignHash);
-    };
-  }, []);
-  function toggle(p: Project | null) {
-    if (p) opener.current = document.activeElement as HTMLElement;
-    const apply = () => {
-      history.replaceState({
-        ...history.state,
-        portfolioProject: p ? { slug: p.slug, y: scrollY, width: innerWidth, height: innerHeight } : null,
-      }, "");
-      if (p) {
-        engine.current?.stop();
-        document.body.style.overflow = "hidden";
-      } else {
-        engine.current?.start();
-        document.body.style.overflow = "";
-      }
-      workCards.current?.overlay(p?.slug);
-      flushSync(() => setProject(p));
-      if (!p) opener.current?.focus({ preventScroll: true });
-    };
-    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) {
-      apply();
+}
+
+function syncRoute() {
+  if (booting || views.phase !== "idle") pending = route();
+  else if (route() !== views.view) void change(route());
+}
+function drain() {
+  const next = pending;
+  pending = undefined;
+  if (next && next !== views.view) void change(next);
+}
+
+async function change(next: View) {
+  const entering = next === "about";
+  const panel = returnPanel;
+  returnPanel = undefined;
+  if (panel) history.replaceState(null, "", "#" + panel);
+  views.phase = entering ? "entering" : "leaving";
+  const lock = new AbortController();
+  for (const type of ["wheel", "touchmove", "click", "keydown"])
+    window.addEventListener(type, block, { capture: true, passive: false, signal: lock.signal });
+  host.setAttribute("aria-busy", "true");
+  document.documentElement.classList.add("diving");
+  clearLabel();
+  setFace("(o_o)");
+  if (import.meta.env.DEV) {
+    console.assert(getComputedStyle(host).pointerEvents === "none" && host.ariaBusy === "true", "Dive input lock");
+  }
+  if (entering) {
+    home.current!.stop();
+    savedY = scrollY;
+    try {
+      About = (await import("./About")).About;
+    } catch {
+      // Retry through a fresh document if a deployment invalidated the lazy chunk.
+      location.reload();
       return;
     }
-    // Give the browser a named DOM image for the WebGL end of the transition.
-    const cards = workCards.current;
-    const source = p && cards?.snapshot(p.slug);
-    let destination: HTMLImageElement | undefined;
-    const transition = document.startViewTransition(() => {
-      source?.remove();
-      apply();
-      if (!p && project) destination = cards?.snapshot(project.slug);
-    });
-    void transition.finished.finally(() => {
-      source?.remove();
-      destination?.remove();
-    });
+    render();
+    showAbout(false);
+  } else {
+    about.current!.stop();
   }
-  return (
-    <div
-      className={project ? "show-project" : ""}
-      onPointerOver={(e) => {
-        const el = (e.target as HTMLElement).closest<HTMLElement>(
-          "[data-face],a,button",
-        );
-        const card = cardPointer.matches && e.pointerType !== "touch" && el?.classList.contains("project-card");
-        face.current = card ? "" : el?.dataset.face ?? (el ? "(^_^)" : "");
-        paintCursor();
-      }}
-    >
-      <SkyClouds />
-      <PaperReveal />
-      <ProjectTitle />
-      <canvas id="work-gl" aria-hidden="true" />
-      <main className="world">
-        <div className="track">
-          <HeroName />
-          <Intro />
-          <div className="panel" id="selected" aria-hidden="true" />
-          <WorkGrid open={toggle} />
-          <div id="contact-space" className="contact-space" aria-hidden="true" />
-        </div>
-      </main>
-      <ContactReveal
-        go={navigate}
-        notify={(s) => {
-          notice.current = s;
-          paintCursor();
-        }}
-      />
-      <Cursor />
-      {project && <ProjectOverlay p={project} close={() => toggle(null)} />}
-    </div>
-  );
+  const coldHome = !entering && !Home ? import("./Home") : null;
+  await dive(entering, async () => {
+    if (entering) {
+      select("about");
+      showAbout(true);
+      about.current!.reset();
+    } else {
+      if (coldHome) {
+        Home = (await coldHome).Home;
+        render();
+        showHome(false);
+        await home.current!.ready;
+      }
+      showAbout(false);
+      select("home");
+      home.current!.restore(savedY, panel);
+    }
+  });
+  if (!entering) {
+    About = undefined;
+    render();
+    views.c = 0;
+  }
+  views.phase = "idle";
+  lock.abort();
+  host.removeAttribute("aria-busy");
+  document.documentElement.classList.remove("diving");
+  if (entering) about.current!.start();
+  else {
+    home.current!.start();
+    const target = document.querySelector<HTMLElement>(panel ? "#" + panel : ".intro-links a")!;
+    if (panel) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    if (import.meta.env.DEV && !panel && savedY !== undefined)
+      console.assert(Math.abs(scrollY - savedY) <= 1, "Home scroll restoration", savedY, scrollY);
+  }
+  drain();
 }
-void fontsReady.then(() =>
-  createRoot(document.getElementById("root")!).render(<App />),
-);
 
-if (import.meta.env.DEV && new URLSearchParams(location.search).has("perf"))
-  void import("./lib/perf").then((m) => m.mountPerf());
+function block(event: Event) {
+  if (views.phase === "idle") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+window.addEventListener("keydown", event => {
+  if (views.view === "about" && event.key === "Escape" && !event.repeat) close();
+});
+window.addEventListener("popstate", syncRoute);
+window.addEventListener("hashchange", syncRoute);
+
+async function boot() {
+  if (directAbout) {
+    select("about");
+    const [page] = await Promise.all([import("./About"), fontsReady, document.fonts.load('500 16px "Project Geist"')]);
+    About = page.About;
+    render();
+    revealDirectAbout();
+    about.current!.start();
+    if (import.meta.env.DEV) console.assert(!Home && !host.querySelector(".sky, #work-gl"), "Deep link initialized WebGL");
+  } else {
+    const [page] = await Promise.all([import("./Home"), fontsReady]);
+    Home = page.Home;
+    render();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) void idle().then(prepareSweep);
+    await home.current!.ready;
+  }
+  booting = false;
+  drain();
+}
+void boot();

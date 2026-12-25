@@ -1,3 +1,4 @@
+import { views } from "../lib/views";
 import { butterflyField, readGlyph, type Perch } from "../lib/butterflies";
 import { prepareGarden, warmupState } from "../lib/warmup";
 import { layoutEvent, viewport } from "../lib/viewport";
@@ -173,6 +174,7 @@ export function VineGarden({ children }: { children: ReactNode }) {
     }
 
     function tick(t: number, elapsedMs: number) {
+      if (views.paused) return;
       const previousWind = windT;
       dt = Math.max(.000001, Math.min(.05, elapsedMs / 1000));
       windT += dt;
