@@ -52,6 +52,10 @@ export function Home({ ref, navigate, preload, openProject, close }: {
     if (views.view !== "home" || views.phase !== "idle") return;
     setFace(notice.current || face.current || sectionFaces[section.current]);
   };
+  const notify = (text: string) => {
+    notice.current = text;
+    paintCursor();
+  };
   const opener = useRef<HTMLElement | null>(null);
   const indexDialog = useRef<HTMLDialogElement>(null);
 
@@ -158,12 +162,9 @@ export function Home({ ref, navigate, preload, openProject, close }: {
       </main>
       <ContactSection axis={horizontal ? "x" : "y"} progress={progress}
         onBackToTop={() => { go("home"); history.replaceState(null, "", "/"); }}
-        notify={(s) => {
-          notice.current = s;
-          paintCursor();
-        }}
+        notify={notify}
       />
-      <WorkIndex ref={indexDialog} open={openProject} navigate={navigate} close={close} />
+      <WorkIndex ref={indexDialog} projectOpen={!!project} open={openProject} navigate={navigate} close={close} notify={notify} />
       {project && <ProjectOverlay key={project.slug} p={project} showAll={() => navigate("work")} close={close} />}
     </div>
   );

@@ -51,4 +51,20 @@ export function visit(current: Route, path: string, panel?: Panel) {
   if (current.page === "work" && path.startsWith("/work/")) entry.scroll = scroll;
   history.pushState({ portfolio: entry }, "", path);
 }
-export const initialRoute = readRoute();
+function readInitialRoute(): Route {
+  const route = readRoute();
+  if (!document.documentElement.classList.contains("reloading")) return route;
+
+  // Reset only the visible page. A project's offsets belong to the gallery
+  // or list behind it, and the project dialog always opens at the top.
+  const entry = { ...route.entry };
+  if (!route.project) {
+    delete entry.scroll;
+    delete entry.panel;
+    if (route.page === "home") delete entry.home;
+  }
+  history.replaceState({ ...history.state, portfolio: entry }, "", location.pathname + location.search);
+  return { ...route, entry };
+}
+
+export const initialRoute = readInitialRoute();

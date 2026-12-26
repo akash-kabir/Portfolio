@@ -1,9 +1,5 @@
-export const PLAY_STORE_URL = ""; // paste the Play Store link here
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.kiazzen.edumate";
 export const STUDIO_URL = ""; // paste the Kiazzen Studio page here when it is live
-
-if (import.meta.env?.DEV && !PLAY_STORE_URL.trim()) {
-  console.info("EduMate: paste the Google Play URL into PLAY_STORE_URL in projects.ts.");
-}
 
 type ProjectLink = {
   label: string;
@@ -53,7 +49,7 @@ export type Project = {
 export const coverDimensions: Record<string, { width: number; height: number }> = {
   "/projects/edumate.webp": { width: 2048, height: 1536 },
   "/projects/portfolio.webp": { width: 1440, height: 900 },
-  "/projects/sayso-app.png": { width: 1449, height: 1085 },
+  "/projects/sayso-app.webp": { width: 1449, height: 1085 },
   "/work-2.webp": { width: 800, height: 600 },
   "/work-3.webp": { width: 800, height: 600 },
 };
@@ -131,7 +127,7 @@ export const projects: Project[] = [
     category: "Application",
     role: "Full-stack engineering",
     stack: ["Flutter", "Go", "PostgreSQL", "WebSockets"],
-    cover: "/projects/sayso-app.png",
+    cover: "/projects/sayso-app.webp",
     coverAlt: "A woman in blue sunglasses holding a phone with the SaySo logo",
     aspect: "4/3",
     links: [],
@@ -169,6 +165,8 @@ export const projects: Project[] = [
   },
 ];
 
+const portfolioStack = ["React", "TypeScript", "Three.js", "GSAP", "Lenis"];
+
 // The homepage features selected projects. The full archive can grow independently.
 export const allProjects: Project[] = [
   ...projects.slice(0, 3),
@@ -189,11 +187,52 @@ export const allProjects: Project[] = [
     year: "2026",
     category: "Website",
     role: "Design and development",
-    stack: ["React", "TypeScript", "Three.js", "GSAP", "Lenis"],
+    stack: portfolioStack,
+    meta: [
+      { label: "Year", value: "2026" },
+      { label: "Role", value: "Design and development" },
+      { label: "Stack", value: portfolioStack.join(", ") },
+    ],
     cover: "/projects/portfolio.webp",
     coverAlt: "Mirza Akash Kabir’s portfolio homepage against a blue sky with clouds",
-    links: [],
-    description: "My personal portfolio brings together my projects, interests, and the tools I use. Scroll through the clouds to explore selected work, or browse the full project list.",
+    links: [{ label: "Visit the homepage", url: "/" }],
+    description: "I built this site for two kinds of visits. If you have a minute, All Work puts every project in one list. If you have a little longer, the homepage takes you from a clear blue sky, through a garden of type, to a sunset.",
+    sections: [
+      {
+        label: "Motion",
+        body: "I used the letters in Selected Projects as a trellis. Vines weave in and out of the type as you scroll. Pause there for a few seconds and you’ll see the butterflies settle on the letters and fold their wings.",
+      },
+      {
+        label: "On mobile",
+        body: "A phone’s address bar can change the height of the page halfway through a swipe. I keep the scene height steady while the bar moves, then measure it again when you rotate the phone. That keeps the lettering and artwork in place.",
+      },
+      {
+        label: "Details",
+        body: "On the About page, I turned the tools I use into a sheet of stickers. You can peel them off, drag them around, or switch to a plain text list. On desktop, even the cursor changes expression when you pick one up.",
+      },
+    ],
+    gallery: [
+      {
+        src: "/projects/portfolio/intro.webp",
+        alt: "The Hello introduction in white type above a bank of clouds",
+        width: 1440, height: 900,
+      },
+      {
+        src: "/projects/portfolio/garden.webp",
+        alt: "Flowering vines and butterflies weaving through the Selected Projects heading",
+        width: 1440, height: 900,
+      },
+      {
+        src: "/projects/portfolio/tools.webp",
+        alt: "Draggable programming language and framework stickers around the Tech stack heading",
+        width: 1440, height: 900,
+      },
+      {
+        src: "/projects/portfolio/contact.webp",
+        alt: "Contact links and résumé download against a pink and purple sunset",
+        width: 1440, height: 900,
+      },
+    ],
   },
   {
     title: "Pluck",

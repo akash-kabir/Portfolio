@@ -5,10 +5,10 @@ import { layoutEvent, viewport } from "./viewport";
 // travel so it follows the link at the same distance on both scroll axes.
 const WORK_CONTACT_START = .80;
 const WORK_CONTACT_TRAVEL = 1.55;
-// On About, begin while the last interest is readable. Give the wipe enough
+// Begin while the last interest or project is readable. Give the wipe enough
 // travel to keep its leading edge clear of the text as both move upwards.
 export const CONTACT_START_AT_CONTENT_BOTTOM = .70;
-export const ABOUT_CONTACT_SCROLL_LENGTH = 1.5;
+export const PAGE_CONTACT_SCROLL_LENGTH = 1.5;
 const CLEAR_AT = -.02;
 
 // On both axes the work link is the last content before the contact wipe.
@@ -56,8 +56,8 @@ function rowContrast(y: number) {
 
 export function contactMotion(section: HTMLElement, vertical: boolean, reduce: boolean) {
   const root = section.parentElement!;
-  const about = root.classList.contains("about-stage");
-  const sceneHeight = () => about ? viewport.svh : viewport.h;
+  const pageStage = root.classList.contains("contact-stage");
+  const sceneHeight = () => pageStage ? viewport.svh : viewport.h;
   const orb = root.querySelector<HTMLElement>(".contact-orb")!;
   const sky = root.querySelector<HTMLElement>(".contact-sky")!;
   const clouds = root.querySelector<HTMLElement>(".contact-clouds")!;
@@ -68,7 +68,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   const rows = Array.from(list.querySelectorAll<HTMLElement>("button,a"));
   const rules = Array.from(list.querySelectorAll<HTMLElement>(".contact-rule"));
   const footer = section.querySelector("footer")!;
-  const track = about ? root.closest("main")!.querySelector<HTMLElement>(".about-page")!
+  const track = pageStage ? root.closest("#about, .work-index")!.querySelector<HTMLElement>(".about-page, .work-index-content")!
     : root.querySelector<HTMLElement>(".world")!;
   const state = { c: 0, q: 0, front: 0, covered: false, contentRight: Infinity, gap: 0, skyOpacity: 0 };
   let L = 0, W = 0, start = 0, footerStart = 0;
@@ -94,7 +94,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   function setEdge(right: number) {
     if (state.contentRight === right) return;
     state.contentRight = right;
-    if (!about) document.body.classList.toggle("work-cleared", right <= CLEAR_AT * L + .001);
+    if (!pageStage) document.body.classList.toggle("work-cleared", right <= CLEAR_AT * L + .001);
     if (!state.c) positionOrb(0);
     state.gap = state.front - right;
   }
@@ -105,7 +105,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     const a = RADIUS * L * growth, b = CROSS / CORE * W * growth;
     // Roll the first 2% into view only as the work edge reaches the start.
     const lead = !c && !reduce ? Math.min(.03*L,
-      Math.max(0, state.contentRight - (about ? CONTACT_START_AT_CONTENT_BOTTOM : WORK_CONTACT_START)*L)) : 0;
+      Math.max(0, state.contentRight - (pageStage ? CONTACT_START_AT_CONTENT_BOTTOM : WORK_CONTACT_START)*L)) : 0;
     const front = frontAt(t)*L + lead;
     const center = front + a;
     const sx = (vertical ? b : a) / (viewport.isTouch ? viewport.w / 2 : 512);
@@ -145,7 +145,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     section.style.visibility = q > 0 ? "visible" : "hidden";
     if (section.inert !== (q < .9)) section.inert = q < .9;
     section.setAttribute("aria-hidden", String(q < .9));
-    if (!about) document.body.classList.toggle("contact-covered", c >= .90);
+    if (!pageStage) document.body.classList.toggle("contact-covered", c >= .90);
     track.inert = c >= .85;
   }
 
@@ -155,7 +155,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   function resize() {
     // CSS can switch line counts before GSAP replaces the breakpoint context.
     const narrow = viewport.w < 768;
-    if (!about && !viewport.isTouch && vertical !== narrow) return;
+    if (!pageStage && !viewport.isTouch && vertical !== narrow) return;
     if (wasNarrow !== narrow) {
       heading.style.fontSize = "100px";
       const measured = narrow ? heading.querySelector<HTMLElement>(".contact-line")! : heading;
@@ -186,10 +186,10 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     footerStart = L - (vertical ? footer.offsetTop : footer.offsetLeft);
 
     if (import.meta.env.DEV) {
-      if (about) {
+      if (pageStage) {
         for (let i = 0; i < 40; i++) {
           const c = i / 39;
-          const bottom = CONTACT_START_AT_CONTENT_BOTTOM - c * ABOUT_CONTACT_SCROLL_LENGTH;
+          const bottom = CONTACT_START_AT_CONTENT_BOTTOM - c * PAGE_CONTACT_SCROLL_LENGTH;
           console.assert(frontAt(c) - bottom >= .14, "Vertical contact gap failed", c);
         }
       }
@@ -213,7 +213,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
   const dev = window as Window & { __contact?: typeof state };
   resize();
   if (import.meta.env.DEV) {
-    if (!about) dev.__contact = state;
+    if (!pageStage) dev.__contact = state;
     console.assert(frontAt(.8) <= -.1 && ((frontAt(1)+RADIUS)/ALONG)**2 + (.5/CROSS)**2 <= 1,
       "Contact core does not cover the viewport");
     for (let el: HTMLElement | null = copy; el; el = el.parentElement) {
@@ -236,9 +236,9 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
       window.removeEventListener(layoutEvent, relayout);
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
-      if (!about) document.body.classList.remove("contact-covered", "work-cleared");
+      if (!pageStage) document.body.classList.remove("contact-covered", "work-cleared");
       track.inert = false;
-      if (import.meta.env.DEV && !about) delete dev.__contact;
+      if (import.meta.env.DEV && !pageStage) delete dev.__contact;
     },
   };
 }

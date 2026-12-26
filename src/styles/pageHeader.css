@@ -121,7 +121,7 @@
   text-transform: lowercase;
   letter-spacing: -.035em;
 }
-.page-menu nav a:nth-child(2) small {
+.page-menu nav a[href="/work"] small {
   right: auto;
   left: calc(100% + .35em);
 }

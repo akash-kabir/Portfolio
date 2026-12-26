@@ -1,7 +1,9 @@
 import { viewport } from "./viewport";
-import { clamp, layerAt, pointAt, stemWidth, type Point, type Stem } from "./garden";
+import { site } from "../data/site";
+import { clamp, pointAt, stemWidth, type Point, type Stem } from "./garden";
 
 const rad = Math.PI / 180;
+const letterCount = site.projectTitle.join("").length;
 function variation(seed: number) {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return 2 * (value - Math.floor(value)) - 1;
@@ -18,9 +20,9 @@ export function measureLetter(slot: HTMLElement, row: number, shift: number) {
     element: slot.querySelector<HTMLElement>(".title-letter")!,
     row, rank, left: box.left - shift, right: box.right - shift,
     x, y: box.top + box.height / 2,
-    // Start Project as Selected fans out, while both words are still legible.
+    // Start Projects as Selected fans out, while both words are still legible.
     portrait,
-    start: portrait ? row * .24 + Math.abs(spread) * .3 : .03 + rank / 15 * .62,
+    start: portrait ? row * .24 + Math.abs(spread) * .3 : .03 + rank / letterCount * .62,
     travelX: portrait ? spread * viewport.w * .9 : variation(2 * rank) * .01 * viewport.w,
     travelY: portrait
       ? -viewport.h * (.15 + variation(2 * rank) * .065)
@@ -76,22 +78,35 @@ function nearest(letters: Letter[], x: number) {
   });
 }
 
+// The main vines run left to right. Keep each "t" on one side of the
+// vine by delaying the depth change until the far edge of its letter slot.
+function layerCuts(stem: Stem, letters: Letter[]) {
+  if (stem.kind !== "primary") return [];
+  const left = stem.points[0].x;
+  const upright = letters.find(letter => letter.element.textContent === "t");
+  return [1, 2, 3, 4, 5].map(step => {
+    const u = step / 6;
+    const x = left + stem.length * u;
+    return upright && x >= upright.left && x < upright.right
+      ? (upright.right - left) / stem.length : u;
+  });
+}
+
 // Use normalized sample indices, including fractional cuts. Split at layer
 // boundaries and the line gap first, then subdivide each run by arc length.
-function cuts(stem: Stem, mid: number) {
+function cuts(stem: Stem, mid: number, layers: number[]) {
   const points = stem.points;
   const n = points.length - 1;
   const lengths = [0];
-  const boundaries = [0];
+  const boundaries = [0, ...layers, 1];
   for (let i = 1; i <= n; i++) {
     const a = points[i - 1], b = points[i];
     lengths.push(lengths[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
     if ((a.y < mid) !== (b.y < mid)) {
       boundaries.push((i - 1 + (mid - a.y) / (b.y - a.y)) / n);
     }
-    if (stem.kind === "primary" && i % (n / 6) === 0 && i < n) boundaries.push(i / n);
   }
-  boundaries.push(1);
+  boundaries.sort((a, b) => a - b);
   function lengthAt(u: number) {
     const i = Math.min(n - 1, Math.floor(u * n));
     return lengths[i] + (lengths[i + 1] - lengths[i]) * (u * n - i);
@@ -121,17 +136,20 @@ export function assignPieces(stems: Stem[], rows: Letter[][], mid: number) {
     parent?.joints.push(stem);
     const pieces: Piece[] = [];
     const inherited = stem.kind === "tendril" ? parent : undefined;
-    const limits = inherited ? [0, 1] : cuts(stem, mid);
+    const layers = layerCuts(stem, rows[stem.row]);
+    const limits = inherited ? [0, 1] : cuts(stem, mid, layers);
+    let depth = 0;
     for (let i = 1; i < limits.length; i++) {
       const i0 = limits[i - 1], i1 = limits[i];
       const u = (i0 + i1) / 2;
+      while (depth < layers.length && u >= layers[depth]) depth++;
       pointAt(stem, u, midpoint);
       const owner = inherited?.owner ?? nearest(rows[midpoint.y < mid ? 0 : 1], midpoint.x);
       const previous = pieces.at(-1);
       const before = previous ?? parent;
       const piece: Piece = {
         stemId: stem.id, i0, i1, owner, before,
-        layer: inherited?.layer ?? (layerAt(stem, u) === "front" ? 1 : 0),
+        layer: parent?.layer ?? depth % 2,
         // Adjacent pieces on the same letter stay welded, even across layers.
         twist: before?.owner === owner ? before.twist : variation(100 * index + i) * 5 * rad,
         ornaments: [], joints: [],

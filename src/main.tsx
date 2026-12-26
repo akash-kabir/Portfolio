@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Cursor, clearLabel, setFace } from "./components/Cursor";
 import type { Destination } from "./components/PageHeader";
-import { fontsReady, idle, revealDirectAbout } from "./lib/warmup";
+import { fontsReady, idle, revealDirectAbout, revealReload } from "./lib/warmup";
 import { directAbout, setTheme, views } from "./lib/views";
 import { initialRoute, projectUrl, readRoute, savedPosition, visit, type Panel, type Route } from "./lib/routes";
 import { dive, prepareSweep } from "./lib/dive";
@@ -59,15 +59,9 @@ function go(path: string, panel?: Panel) {
 }
 
 function navigate(to: Destination) {
-  // About handles its own scroll-to-top before delegating the second press.
+  // About and Work handle their own scroll-to-top before delegating the second press.
   if (to === "about" && current.page === "about") return go("/", "intro");
-  if (to === "work" && current.page === "work") {
-    if (current.project) return close();
-    const list = home.current!.work;
-    if (list.scrollTop <= 1) return go("/", "more");
-    list.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-    return;
-  }
+  if (to === "work" && current.page === "work") return current.project ? close() : go("/", "more");
   if (to === "home" || to === "contact") go(to === "home" ? "/" : "/#contact", to);
   else go("/" + to);
 }
@@ -108,7 +102,7 @@ function lockDive(entering: boolean) {
 function showWork(route: Route) {
   const dialog = home.current!.work;
   dialog.showModal();
-  dialog.scrollTop = route.entry.scroll ?? 0;
+  dialog.scrollTop = route.entry.scroll ?? (location.hash === "#contact" ? dialog.scrollHeight : 0);
   dialog.querySelector("h1")!.focus({ preventScroll: true });
   setTheme("#f7f7f7");
 }
@@ -263,7 +257,6 @@ async function boot() {
     revealDirectAbout();
     if (location.hash === "#contact") about.current!.reset(document.getElementById("about")!.scrollHeight);
     else if (current.entry.scroll) about.current!.reset(current.entry.scroll);
-    about.current!.start();
     if (import.meta.env.DEV) console.assert(!Home && !host.querySelector(".sky, #work-gl"), "Deep link initialized WebGL");
   } else {
     const [page] = await Promise.all([import("./Home"), fontsReady]);
@@ -279,6 +272,8 @@ async function boot() {
     }
     if (current.project) await home.current!.showProject(current.project, false);
   }
+  await revealReload();
+  if (directAbout) about.current!.start();
   busy = false;
   if (pending) void syncRoute();
 }

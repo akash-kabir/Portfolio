@@ -18,11 +18,10 @@ export type Line = {
   dot?: Point; xTop: number;
   contains: (p: Point) => boolean;
 };
-type Layer = "front" | "back";
 export type Stem = {
   id: string; kind: "primary" | "branch" | "twig" | "tendril"; parent: Stem | null;
   u: number; side: 1 | -1; forkAngle: number; length: number; w0: number; w1: number;
-  layerBase: Layer; row: number; start: number; duration: number;
+  row: number; start: number; duration: number;
   arc: Float32Array; points: Pose[]; ornaments: Attachment[]; children: Stem[];
 };
 
@@ -40,10 +39,6 @@ export function pointAt(stem: Stem, u: number, out: Pose) {
   out.y = a.y + (b.y - a.y) * f;
   out.angle = Math.atan2(b.y - a.y, b.x - a.x);
   return out;
-}
-export function layerAt(s: Stem, u: number): Layer {
-  const alternating = s.kind === "primary" ? Math.min(5, Math.floor(u * 6)) : 0;
-  return alternating % 2 ? (s.layerBase === "front" ? "back" : "front") : s.layerBase;
 }
 export function wind(t: number, x: number, y: number) {
   const gust = .9 + .19*Math.sin(.26*t) + .11*Math.sin(.39*t+.7);
@@ -131,7 +126,6 @@ function generate(lines: Line[], seed: number) {
     const s: Stem = {
       id: kind + stems.length, row, kind, parent, u, side, forkAngle: degrees * rad, length,
       w0, w1: w0 * (kind === "primary" ? .39 : .30),
-      layerBase: parent ? layerAt(parent,u) : "back",
       start: parent ? parent.start + parent.duration*u + .15/3.2 : row*.035,
       duration: {primary:.32, branch:.17, twig:.11, tendril:.085}[kind],
       arc: new Float32Array(kind === "primary" ? 73 : 25),

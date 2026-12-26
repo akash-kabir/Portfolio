@@ -73,6 +73,8 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
   let pointerX = 0, pointerY = 0;
   let gl: ReturnType<typeof workGL>;
   let disposed = false;
+  let waitingForLandscape = false;
+  const usesNativeCovers = () => viewport.isTouch && vh > vw;
 
   function hover(event: PointerEvent) {
     if (event.pointerType === "touch") return;
@@ -173,28 +175,42 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
       card.rawX = card.shift = card.shiftY = NaN;
       card.vx = 0;
     }
+    if (waitingForLandscape && !usesNativeCovers()) {
+      waitingForLandscape = false;
+      void prepareGallery();
+    }
   }
 
   // The vertical layout is measured together with the section bounds.
   if (desktop) layout();
-  if (!reduce && cards.length) prepareWork(async () => {
+  if (cards.length) prepareWork(prepareGallery);
+
+  async function prepareGallery() {
     if (disposed) return;
-    try {
-      gl = workGL(cards, () => {
-        // A background tab can lose and recover its context between ticks.
-        shown = painted = false;
-        dirty = true;
-        work.classList.remove("gl-ready");
-      });
-      if (!gl) return;
-      gl.resize(vw, vh, dpr);
-      await gl.prime();
-      dirty = true;
-    } catch {
-      gl?.dispose();
-      gl = undefined; // Keep the ordinary covers for unsupported GPUs or images.
+    // Portrait touch uses the DOM images. Only allocate the extra WebGL
+    // context and upload textures if the device switches to landscape.
+    waitingForLandscape = !reduce && usesNativeCovers();
+    if (!reduce && !waitingForLandscape) {
+      try {
+        gl = workGL(cards, () => {
+          // A background tab can lose and recover its context between ticks.
+          shown = painted = false;
+          dirty = true;
+          work.classList.remove("gl-ready");
+        });
+        if (gl) {
+          gl.resize(vw, vh, dpr);
+          await gl.prime(); // Decodes the card images before uploading them.
+          dirty = true;
+          return;
+        }
+      } catch {
+        gl?.dispose();
+        gl = undefined;
+      }
     }
-  });
+    await Promise.allSettled(cards.map(card => card.image.decode()));
+  }
 
   let checkTimer = 0;
   function assertFlat() {
@@ -214,7 +230,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
     if (document.hidden) return;
     // Portrait touch cards have no horizontal bend. Let the browser render
     // the original covers at device resolution instead of the capped canvas.
-    const nativeCovers = viewport.isTouch && vh > vw;
+    const nativeCovers = usesNativeCovers();
     const active = !nativeCovers && !!gl?.ready && peel >= .25;
     // The timeline tracks the visible bottom edge. Native card positions
     // already move with the document, so they need no second toolbar offset.

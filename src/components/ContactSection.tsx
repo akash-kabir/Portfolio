@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useMemo } from "react";
-import { contactMotion } from "../lib/contactMotion";
+import { contactMotion, CONTACT_START_AT_CONTENT_BOTTOM, PAGE_CONTACT_SCROLL_LENGTH } from "../lib/contactMotion";
 import { bakeContact } from "../lib/bakeContact";
 import { idle, prepareContact } from "../lib/warmup";
 import { viewport } from "../lib/viewport";
-import { contact } from "../data/site";
+import { contact, site } from "../data/site";
 import { SplitRoll } from "./SplitRoll";
 
 function Arrow({ kind }: { kind: "copy" | "external" | "top" | "download" }) {
@@ -57,18 +57,36 @@ export function useContactProgress() {
   }, []);
 }
 
-type ContactAction =
-  | { onBackToTop: () => void; resumeUrl?: never }
-  | { resumeUrl: string; onBackToTop?: never };
-
-export function ContactSection({ axis, progress, onBackToTop, resumeUrl, notify }: ContactAction & {
-  axis: "x" | "y";
+type ContactProps = {
   progress: ReturnType<typeof useContactProgress>;
   notify: (s: string) => void;
+};
+
+export function PageContact({ page, active = true, ...props }: ContactProps & {
+  page: "about" | "work";
+  active?: boolean;
+}) {
+  // Reserve the scroll distance even before a closed dialog mounts its canvases.
+  return <div className="contact-runway" style={{
+    marginTop: `calc(-${CONTACT_START_AT_CONTENT_BOTTOM} * var(--small-height))`,
+    height: `calc(${1 + PAGE_CONTACT_SCROLL_LENGTH} * var(--small-height))`,
+  }}>
+    <div className="contact-stage">
+      {active && <ContactSection axis="y" page={page} {...props} />}
+    </div>
+  </div>;
+}
+
+type ContactAction =
+  | { onBackToTop: () => void; page?: never }
+  | { page: "about" | "work"; onBackToTop?: never };
+
+export function ContactSection({ axis, progress, onBackToTop, page, notify }: ContactAction & ContactProps & {
+  axis: "x" | "y";
 }) {
   const section = useRef<HTMLElement>(null);
   const home = onBackToTop !== undefined;
-  const id = home ? "contact" : "about-contact";
+  const id = home ? "contact" : page + "-contact";
   useLayoutEffect(() => {
     const root = section.current!.parentElement!;
     if (home) prepareContact(idle().then(() => bakeContact(root, viewport.h)));
@@ -163,13 +181,13 @@ export function ContactSection({ axis, progress, onBackToTop, resumeUrl, notify 
             <li>
               <span className="contact-rule" />
               {home ? (
-                <button type="button" data-face="(^o^)" onClick={onBackToTop} aria-label="Back to top">
-                  <span className="contact-label"><SplitRoll text="Top" /></span>
-                  <span className="contact-value"><SplitRoll text="Back to top" /></span>
+                <button type="button" data-face="(^o^)" onClick={onBackToTop} aria-label="Back to start">
+                  <span className="contact-label"><SplitRoll text="Start" /></span>
+                  <span className="contact-value"><SplitRoll text="Back to start" /></span>
                   <Arrow kind="top" />
                 </button>
               ) : (
-                <a data-face="(^o^)" href={resumeUrl} download aria-label="Download resume (PDF)">
+                <a data-face="(^o^)" href={site.about.resumeUrl} download aria-label="Download resume (PDF)">
                   <span className="contact-label"><SplitRoll text="Resume" /></span>
                   <span className="contact-value"><SplitRoll text="Download resume" /></span>
                   <Arrow kind="download" />

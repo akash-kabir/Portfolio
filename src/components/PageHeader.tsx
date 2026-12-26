@@ -12,6 +12,7 @@ const destinations = {
   contact: { title: "Contact", note: "hello" },
 };
 export type Destination = keyof typeof destinations;
+const order = Object.keys(destinations) as Destination[];
 
 type HeaderProps = {
   page: "about" | "work";
@@ -32,10 +33,9 @@ export function PageHeader({ page, current, menu, navigate, onMenuOpen, onMenuCl
   }, [menu]);
 
   function links(mobile: boolean) {
-    const order: Destination[] = mobile ? ["home", "work", "about", "contact"] : ["home", "about", "work", "contact"];
     return <nav aria-label="Main">
       {order.map((to, index) => (
-        <RouteLink key={to} href={to === "home" ? "/" : to === "contact" ? (page === "about" ? "/about#contact" : "/#contact") : "/" + to}
+        <RouteLink key={to} href={to === "home" ? "/" : to === "contact" ? "/" + page + "#contact" : "/" + to}
           navigate={() => { menu.current?.close(); navigate(to); }}
           aria-label={destinations[to].title}
           aria-current={current === to ? "location" : undefined}>

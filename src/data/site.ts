@@ -12,7 +12,7 @@ export const contact = {
 
 
 export const site = {
-  projectTitle: ["Selected", "Project"] as const,
+  projectTitle: ["Selected", "Projects"] as const,
   aboutUrl: "/about",
   about: {
     resumeUrl: "/Mirza-Akash-Kabir-Resume.pdf",
@@ -26,7 +26,7 @@ export const site = {
     portrait: undefined as string | undefined,
     proficiency: {
       label: "Proficiency",
-      statement: "I work where application development meets design systems: building apps that feel fast, calm, and consistent, and taking them all the way from idea to the app stores.",
+      statement: "I design backend systems for mobile and web apps. I like figuring out what needs to happen in real time, what can run in the background, and how to keep things fast as more people use the app.",
       image: { src: "/mirza-portrait.webp?v=20241130", alt: "Mirza Akash Kabir overlooking a rocky landscape" },
       groups: [
         {
@@ -111,5 +111,5 @@ export const site = {
   name: "Mirza Akash Kabir",
   introOpener: "Hello,",
   intro:
-    "I’m Mirza, a software engineer based in India. I build thoughtful tools and web experiences, and I like finding small ways to make them a little more human.",
+    "I’m Akash, a software engineer based in India. I build thoughtful tools and web experiences, and I like finding small ways to make them a little more human.",
 };

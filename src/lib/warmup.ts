@@ -17,11 +17,29 @@ const skyReady = new Promise<void>((resolve) => {
   finishSky = resolve;
 });
 const loader = document.querySelector<HTMLElement>(".preloader")!;
+const cover = document.querySelector<HTMLElement>(".reloading .reload-cover");
 const skipLoader = document.documentElement.classList.contains("skip-loader");
 const digits = skipLoader ? [] : loader.querySelectorAll<HTMLElement>(".load-count i");
 const duration = 2000;
 const started = performance.now();
 const deadline = started + duration;
+
+export async function revealReload() {
+  if (!cover) return;
+  // Native dialogs sit above every z-index. Lift the blanket over the open page.
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.overlay[open]");
+  if (dialog) dialog.append(cover);
+  try {
+    cover.classList.add("revealing");
+    const lift = cover.getAnimations({ subtree: true })
+      .filter(animation => animation.effect?.getTiming().iterations !== Infinity);
+    await Promise.allSettled(lift.map(animation => animation.finished));
+  } finally {
+    cover.remove();
+    document.documentElement.classList.remove("reloading");
+    document.getElementById("root")!.inert = false;
+  }
+}
 
 // Step through fixed-width glyphs on the compositor while the main thread prepares the scene.
 digits.forEach((strip, index) => {
@@ -88,10 +106,6 @@ async function prepare() {
   tasks.push(skyReady);
   if (startWork) tasks.push(startWork());
   startWork = undefined;
-  // Decode the actual card elements. The sky renderer owns its GPU textures.
-  for (const img of document.querySelectorAll<HTMLImageElement>(".project-frame img")) {
-    tasks.push(img.decode());
-  }
   for (const src of ["/sky.webp", "/grain.webp"]) {
     const img = new Image();
     img.src = src;
@@ -103,8 +117,12 @@ async function prepare() {
 
 async function start(position: () => void) {
   try {
-    // Repeat visits still prepare the artwork and GPU in the background.
-    await within(prepare(), document.documentElement.classList.contains("direct-about") ? 1500 : skipLoader ? 0 : deadline - performance.now());
+    // Refresh waits for textures, shader compilation and the first sky frames.
+    // Fall back to the static scene if a resource never settles.
+    const budget = cover?.isConnected ? 8000
+      : document.documentElement.classList.contains("direct-about") ? 1500
+      : skipLoader ? 0 : deadline - performance.now();
+    await within(prepare(), budget);
     ScrollTrigger.refresh();
     position();
     ScrollTrigger.update();
@@ -118,7 +136,7 @@ async function start(position: () => void) {
     warmupState.priming = false;
     warmupState.revealed = true;
     document.documentElement.classList.remove("warming");
-    document.getElementById("root")!.inert = false;
+    if (!cover?.isConnected) document.getElementById("root")!.inert = false;
     loader.remove();
   }
 }
@@ -126,7 +144,7 @@ async function start(position: () => void) {
 export function revealDirectAbout() {
   measureLabels([]);
   document.documentElement.classList.remove("warming");
-  document.getElementById("root")!.inert = false;
+  if (!cover) document.getElementById("root")!.inert = false;
   loader.remove();
 }
 

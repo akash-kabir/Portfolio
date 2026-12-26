@@ -9,6 +9,7 @@
       const directAbout = /^\/about\/?$/.test(location.pathname) || (location.pathname === "/" && location.hash === "#about");
       const directWork = /^\/work(?:\/|$)/.test(location.pathname);
       let skipLoader = reload || directAbout || directWork;
+      if (reload) document.documentElement.classList.add("reloading");
       if (directAbout) document.documentElement.classList.add("direct-about");
       else if (directWork) document.documentElement.classList.add("direct-work");
       else {
@@ -68,7 +69,8 @@
         background: #0a8fd8;
       }
       .direct-work.warming #root { visibility: hidden; }
-      .direct-work.warming, .direct-work.warming body, .direct-about.warming, .direct-about.warming body { background: #f7f7f7; }
+      .warming:is(.direct-work, .direct-about):not(.reloading),
+      .warming:is(.direct-work, .direct-about):not(.reloading) body { background: #f7f7f7; }
       .preloader {
         position: fixed;
         inset: 0;
@@ -124,12 +126,67 @@
         visibility: hidden;
         pointer-events: none;
       }
+      /* Cover the first reload paint and lift only when the page is ready. */
+      .reload-cover { display: none; }
+      .reloading { overflow: hidden; overscroll-behavior: none; touch-action: none; }
+      .reloading .reload-cover {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        overflow: hidden;
+        background: #0a8fd8;
+      }
+      .reload-cover.revealing { background: transparent; }
+      .reload-sheet {
+        position: absolute;
+        /* Keep the rounded corners offscreen so only the shallow arc shows. */
+        inset: -10% -20%;
+        border-radius: 50% / min(20%, 26vw);
+        background: #0a8fd8;
+      }
+      .reload-sheet::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: url("/grain.webp") repeat;
+        opacity: .14;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        /* Only a prolonged hold needs a loading cue. */
+        .reload-cover:not(.revealing) .reload-sheet::after {
+          content: "";
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 84px;
+          height: 2px;
+          background: #fffaf1;
+          opacity: 0;
+          animation: blanket-wait 1.2s 1s ease-in-out infinite;
+        }
+        .reload-cover.revealing .reload-sheet {
+          animation: blanket-lift 750ms cubic-bezier(.65,0,.25,1) forwards;
+        }
+      }
+      @keyframes blanket-wait {
+        0%, 100% { transform: translateX(-50%) scaleX(.15); opacity: 0; }
+        50% { transform: translateX(-50%) scaleX(1); opacity: .85; }
+      }
+      @keyframes blanket-lift {
+        from { transform: translateY(0); }
+        to { transform: translateY(-92%); }
+      }
       @media (prefers-reduced-motion: reduce) {
         .preloader { transition: none; }
       }
     </style>
   </head>
   <body>
+    <div class="reload-cover" role="status" aria-label="Reloading portfolio">
+      <div class="reload-sheet"></div>
+    </div>
     <div class="preloader" role="progressbar" aria-label="Loading portfolio" aria-valuenow="0">
       <div class="load-count" aria-hidden="true">
         <span><i>0</i></span><span><i>0</i></span><span><i>0</i></span><small>%</small>

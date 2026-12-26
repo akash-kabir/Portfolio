@@ -128,6 +128,8 @@ export function ProjectOverlay({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // Start on the named dialog so the first Tab reaches All Work.
+    dialog.focus({ preventScroll: true });
     dialog.scrollTop = 0;
     const disconnect = observeLayout(dialog);
     const stopSkew = mountProjectSkew(dialog);
@@ -154,7 +156,7 @@ export function ProjectOverlay({
           <RouteLink href="/work" navigate={showAll} aria-label="All Work">
             <SplitRoll text="All Work" />
           </RouteLink>
-          <button autoFocus onClick={close} aria-label="Close">
+          <button onClick={close} aria-label="Close">
             <SplitRoll text="Close ×" />
           </button>
         </header>

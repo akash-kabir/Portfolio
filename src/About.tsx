@@ -1,13 +1,14 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import Lenis from "lenis";
+import type Lenis from "lenis";
+import { createPageScroll, scrollToEdge } from "./lib/pageScroll";
 import gsap from "gsap";
 import signature from "./assets/kabir-signature.svg?raw";
 import { PageHeader, type Destination } from "./components/PageHeader";
 import { TechStack } from "./components/TechStack";
 import { site } from "./data/site";
 import { setFace } from "./components/Cursor";
-import { ContactSection, useContactProgress } from "./components/ContactSection";
-import { CONTACT_START_AT_CONTENT_BOTTOM, ABOUT_CONTACT_SCROLL_LENGTH } from "./lib/contactMotion";
+import { PageContact, useContactProgress } from "./components/ContactSection";
+import { CONTACT_START_AT_CONTENT_BOTTOM } from "./lib/contactMotion";
 import { layoutEvent, viewport } from "./lib/viewport";
 import { bindStickerDrag } from "./lib/stickerDrag";
 import { views, setTheme } from "./lib/views";
@@ -96,7 +97,7 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
     const wrapper = scroller.current!;
     const content = wrapper.querySelector<HTMLElement>(".about-content")!;
     const heading = content.querySelector("h1")!;
-    const runway = content.querySelector<HTMLElement>(".about-runway")!;
+    const runway = content.querySelector<HTMLElement>(".contact-runway")!;
     const frame = content.querySelector<HTMLElement>(".proficiency-portrait")!;
     const photo = frame.querySelector("img")!;
     const autograph = content.querySelector<HTMLElement>(".portrait-signature");
@@ -133,9 +134,6 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
     function native() { paint(wrapper.scrollTop); }
     function measure() {
       fitName(heading);
-      // Start the sticky stage relative to the bottom of the final interest.
-      runway.style.marginTop = -CONTACT_START_AT_CONTENT_BOTTOM * viewport.svh + "px";
-      runway.style.height = (1 + ABOUT_CONTACT_SCROLL_LENGTH) * viewport.svh + "px";
       measureRunway();
     }
     function measureRunway() {
@@ -172,10 +170,7 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
         wrapper.addEventListener("scroll", native, { passive: true });
         return;
       }
-      const engine = scroll.current = new Lenis({
-        wrapper, content, lerp: .08, autoResize: false,
-        syncTouch: viewport.isTouch, syncTouchLerp: .08,
-      });
+      const engine = scroll.current = createPageScroll(wrapper, content);
       if (!active.current || menu.current?.open) engine.stop();
       engine.on("scroll", instance => paint(instance.scroll));
       gsap.ticker.add(tick);
@@ -223,14 +218,6 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
     };
   }, [progress]);
 
-  function scrollToEdge(end: boolean) {
-    const wrapper = scroller.current!;
-    const y = end ? wrapper.scrollHeight - wrapper.clientHeight : 0;
-    if (!scroll.current) { wrapper.scrollTop = y; return; }
-    const duration = Math.max(1.6, Math.min(2.6, Math.abs(y - wrapper.scrollTop) / viewport.svh * .5));
-    scroll.current.scrollTo(y, { duration, easing: gsap.parseEase("expo.inOut") });
-  }
-
   function navigate(to: Destination) {
     if (to === "about" && scroller.current!.scrollTop <= 1) return navigatePage(to);
     if (to === "home" || to === "work") {
@@ -239,8 +226,7 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
     }
     if (to === "about" && location.hash === "#contact")
       history.replaceState(history.state, "", location.pathname + location.search);
-    scroll.current?.start();
-    scrollToEdge(to === "contact");
+    scrollToEdge(scroller.current!, scroll.current, to === "contact");
   }
 
   return <main id="about" ref={scroller} data-lenis-prevent
@@ -313,12 +299,8 @@ export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePa
           </ul>
         </section>
       </div>
-      <div className="about-runway">
-        <div className="about-stage">
-          <ContactSection axis="y" progress={progress} resumeUrl={site.about.resumeUrl}
-            notify={text => { notice.current = text; cursor(); }} />
-        </div>
-      </div>
+      <PageContact page="about" progress={progress}
+        notify={text => { notice.current = text; cursor(); }} />
     </div>
   </main>;
 }

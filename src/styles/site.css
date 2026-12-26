@@ -359,6 +359,32 @@ button:focus-visible,
     transition: opacity .3s ease, transform .42s cubic-bezier(.16, 1, .3, 1);
   }
 }
+.contact-runway { position: relative; pointer-events: none; }
+.contact-stage {
+  position: sticky;
+  top: 0;
+  height: var(--small-height);
+  overflow: clip;
+  overflow-clip-margin: calc(var(--large-height) - var(--small-height));
+}
+:is(#about, .work-index) .contact-stage > * { position: absolute; }
+:is(#about, .work-index) .contact-stage :is(.contact-sky, .contact-clouds, .contact) {
+  height: var(--small-height);
+  min-height: 0;
+}
+:root[data-touch] :is(#about, .work-index) .contact-orb { height: var(--small-height); }
+:is(#about, .work-index) .contact:not([inert]) { pointer-events: auto; }
+:is(#about, .work-index) .contact footer { bottom: env(safe-area-inset-bottom); }
+:is(#about, .work-index) .contact-label { opacity: 1; }
+:is(#about, .work-index) .contact-sky::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  height: calc(var(--large-height) - var(--small-height));
+  background: #fbe3b8;
+}
+
 .contact-space {
   flex: none;
   width: 100vw;
@@ -678,7 +704,7 @@ button:focus-visible,
   width: 0;
   height: 0;
 }
-.overlay.lenis {
+#project-overlay.lenis {
   /* Lenis supplies the sticky header offset when focusing a link or image. */
   scroll-padding-top: 0;
 }
@@ -707,6 +733,10 @@ button:focus-visible,
   min-height: 44px;
   letter-spacing: inherit;
   pointer-events: auto;
+}
+/* The full-screen dialog receives initial focus. Keep rings on its controls. */
+#project-overlay:focus {
+  outline: none;
 }
 #project-overlay .overlay-head :focus-visible {
   outline-color: currentColor;
@@ -1103,7 +1133,9 @@ button:focus-visible,
     scale(calc(.45 + 1.5 * var(--p) * var(--p)));
   will-change: transform;
 }
-#root::after {
+/* The Work dialog sits above the root texture in the browser's top layer. */
+#root::after,
+.work-index .contact::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -1112,6 +1144,7 @@ button:focus-visible,
   opacity: .035;
   z-index: 101;
 }
+.work-index .contact::after { position: absolute; }
 .world {
   position: relative;
 }
@@ -1235,9 +1268,13 @@ button:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .more-line > span { transition-delay: 0s !important; }
 }
+.work-index {
+  padding-bottom: max(0px, calc(100dvh - var(--small-height)));
+}
 .work-index-content {
   width: min(100% - 2 * var(--gutter), 1560px);
-  margin: clamp(28px, 5vh, 72px) auto;
+  min-height: calc(.7 * var(--small-height) - var(--bar));
+  margin: clamp(28px, 5vh, 72px) auto 0;
 }
 #work-index-title {
   font: 400 clamp(80px, 11vw, 190px)/1 var(--display);

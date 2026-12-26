@@ -238,31 +238,6 @@
   .proficiency-content { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6vw; }
   .proficiency-portrait { align-self: stretch; aspect-ratio: auto; }
 }
-.about-runway { position: relative; pointer-events: none; }
-.about-stage {
-  position: sticky;
-  top: 0;
-  height: var(--small-height);
-  overflow: clip;
-  overflow-clip-margin: calc(var(--large-height) - var(--small-height));
-}
-#about .about-stage > * { position: absolute; }
-#about .about-stage :is(.contact-sky, .contact-clouds, .contact) {
-  height: var(--small-height);
-  min-height: 0;
-}
-:root[data-touch] #about .contact-orb { height: var(--small-height); }
-#about .contact:not([inert]) { pointer-events: auto; }
-#about .contact footer { bottom: env(safe-area-inset-bottom); }
-#about .contact-label { opacity: 1; }
-#about .contact-sky::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  inset-inline: 0;
-  height: calc(var(--large-height) - var(--small-height));
-  background: #fbe3b8;
-}
 @media (max-width: 767px) {
   .about-landing { padding-block: 10px 32px; }
   .about-summary { margin-top: 24px; padding-top: 12px; }
