@@ -86,10 +86,6 @@ button:focus-visible,
   transform: translateY(calc(-.012 * var(--large-height)));
   color: #fffaf2;
 }
-.overlay-head {
-  font: 10px/1.4 var(--mono);
-  letter-spacing: 0.12em;
-}
 .hero h1 {
   font: 400 clamp(56px, 6.5vw, 88px)/0.98 var(--display);
   letter-spacing: -0.047em;
@@ -226,6 +222,12 @@ button:focus-visible,
 .intro-lift { min-width: 0; }
 .in-about, .diving, .diving #about { overflow: hidden; }
 .diving #root, .diving #root * { pointer-events: none !important; }
+.work-diving .sky.work-sky {
+  z-index: 80;
+  opacity: 1 !important;
+}
+.diving .work-index { overflow: hidden; }
+.diving .work-index::backdrop { background: transparent; }
 #home-view[aria-hidden="true"], #home-view[aria-hidden="true"] * {
   visibility: hidden !important;
   animation-play-state: paused;
@@ -537,23 +539,33 @@ button:focus-visible,
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .contact-roll {
+  .split-roll {
     display: block;
     overflow: clip;
     padding-block: .12em;
     margin-block: -.12em;
   }
-  .contact-roll > span {
+  .split-roll > span {
     display: inline-block;
     white-space: pre;
   }
   /* The shadow rolls in as the letter rolls out, keeping copied text intact. */
-  .contact-index :is(a, button):is(:hover, :focus-visible) .contact-roll > span {
-    animation-name: contact-roll-up;
+  .contact-index :is(a, button):is(:hover, :focus-visible) .split-roll > span {
+    animation-name: split-roll-up;
     animation-duration: 410ms;
+    animation-delay: var(--roll-delay);
     animation-timing-function: cubic-bezier(.65, 0, .25, 1);
   }
-  @keyframes contact-roll-up {
+  /* Navigation rolls both ways. Work rows finish in sync with their covers. */
+  :is(.work-index-content, .page-nav, .overlay-head) .split-roll > span {
+    --stagger: min(var(--roll-delay), 80ms);
+    text-shadow: 0 1.5em currentColor;
+    transition: transform calc(var(--row-duration, 360ms) - var(--stagger)) cubic-bezier(.55,0,.25,1) var(--stagger);
+  }
+  :is(.work-index-content, .page-nav, .overlay-head) :is(a, button):is(:hover, :focus-visible, [data-trailing]) .split-roll > span {
+    transform: translateY(-1.5em);
+  }
+  @keyframes split-roll-up {
     from { transform: translateY(0); text-shadow: 0 1.85em currentColor; }
     to { transform: translateY(-1.85em); text-shadow: 0 1.85em currentColor; }
   }
@@ -651,6 +663,7 @@ button:focus-visible,
 .overlay, #about {
   --gutter: clamp(20px, 4vw, 72px);
   --pin-top: clamp(72px, .09 * var(--small-height), 112px);
+  --bar: calc(var(--pin-top) - 24px);
 }
 .overlay {
   --image-gap: clamp(20px, 2.4vw, 40px);
@@ -681,12 +694,28 @@ button:focus-visible,
   align-items: center;
   justify-content: space-between;
   padding-inline: var(--gutter);
-  height: calc(var(--pin-top) - 24px);
-  background: var(--paper);
+  height: var(--bar);
+  font: 400 15px/1 Geist, sans-serif;
+  letter-spacing: -.035em;
+  color: white;
+  mix-blend-mode: difference;
+  pointer-events: none;
 }
-.overlay-head button {
+.overlay-head :is(a, button) {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  font: 14px Geist, Arial, sans-serif;
+  letter-spacing: inherit;
+  pointer-events: auto;
+}
+#project-overlay .overlay-head :focus-visible {
+  outline-color: currentColor;
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .overlay-head :is(a, button):hover {
+    text-decoration: underline;
+    text-underline-offset: .25em;
+  }
 }
 .project-page, .about-page {
   width: min(100% - 2 * var(--gutter), 1560px);
@@ -1146,6 +1175,143 @@ button:focus-visible,
 .gallery {
   position: relative;
   height: 100%;
+}
+.work-more {
+  display: grid;
+  text-align: center;
+  padding-block: 4svh;
+  font: italic 400 min(12vw, 68px)/1.25 var(--display);
+  letter-spacing: -.02em;
+  white-space: pre;
+}
+/* Vertical galleries expose the destination without requiring hover. */
+:where(.more-line:first-child) { display: none; }
+@media (min-width: 768px) {
+  :root:not([data-touch]) .work {
+    --more-width: 52vw;
+    width: calc(var(--track-width, 0px) + var(--more-width));
+  }
+  :root:not([data-touch]) .work-more {
+    --more-size: min(12vw, 32vh);
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    width: var(--more-width);
+    padding-block: 0;
+    overflow: clip;
+    font: italic 400 var(--more-size)/1.25 var(--display);
+  }
+  :root:not([data-touch]) .more-line {
+    grid-area: 1 / 1;
+    display: flex;
+    justify-content: center;
+    line-height: calc(1.25 * var(--more-size));
+  }
+  :root:not([data-touch]) .more-line > span {
+    transition: transform .52s cubic-bezier(.76, 0, .24, 1);
+  }
+  :root:not([data-touch]) .more-line i { display: block; }
+  :root:not([data-touch]) .more-line + .more-line {
+    font-size: .73em;
+    letter-spacing: -.015em;
+    word-spacing: .055em;
+  }
+  :root:not([data-touch]) .more-line + .more-line > span { transform: translateY(100%); }
+  :root:not([data-touch]) .more-line + .more-line > span:last-child {
+    font: normal .72em/1 Arial, sans-serif;
+    line-height: inherit;
+  }
+  :is(.work-diving .work-more, .work-more:hover, .work-more:focus-visible) .more-line:first-child > span { transform: translateY(-100%); }
+  :is(.work-diving .work-more, .work-more:hover, .work-more:focus-visible) .more-line:last-child > span { transform: none; }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-touch]) .more-line i { animation: more-dot 1.9s ease-in-out infinite; }
+  @keyframes more-dot {
+    0%, 36%, 100% { opacity: 1; }
+    18% { opacity: .18; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-line > span { transition-delay: 0s !important; }
+}
+.work-index-content {
+  width: min(100% - 2 * var(--gutter), 1560px);
+  margin: clamp(28px, 5vh, 72px) auto;
+}
+#work-index-title {
+  font: 400 clamp(80px, 11vw, 190px)/1 var(--display);
+  letter-spacing: -.04em;
+  margin-bottom: clamp(32px, 5vh, 80px);
+  overflow: clip;
+  outline: none;
+}
+#work-index-title span { display: inline-block; }
+.work-index-content ol {
+  isolation: isolate;
+  border-top: 1px solid rgb(11 11 11 / .12);
+}
+.work-index-content li { border-bottom: 1px solid rgb(11 11 11 / .12); }
+.work-index-content a {
+  --row-duration: 550ms;
+  position: relative;
+  display: grid;
+  grid-template-columns: max(4.25em, 16.67%) minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding-block: max(13.5px, .9em);
+  font: 400 clamp(14px, 1.15vw, 20px)/1.25 Geist, sans-serif;
+  letter-spacing: -.035em;
+}
+.work-index-content a:is(:hover, :focus-visible, [data-trailing]) {
+  --row-duration: 200ms;
+}
+.work-name { padding-right: 1em; overflow-wrap: anywhere; }
+.work-type { text-align: right; }
+.work-preview { display: none; }
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .work-name { width: 57%; }
+  .work-preview {
+    display: block;
+    position: absolute;
+    left: 72%;
+    top: 50%;
+    width: min(26.8%, 46svh);
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    pointer-events: none;
+    /* Equal layers keep later rows in front, even when moving back up. */
+    z-index: 1;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+  }
+  .work-index-content a::after {
+    content: "→";
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font: 1.2em/1 Geist, sans-serif;
+    opacity: 0;
+  }
+  .work-index-content a:is(:hover, :focus-visible, [data-trailing]) .work-type {
+    transform: translateX(-2em);
+  }
+  .work-index-content a:is(:hover, :focus-visible, [data-trailing])::after,
+  .work-index-content a:is(:hover, :focus-visible, [data-trailing]) .work-preview {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .work-type { transition: transform var(--row-duration) cubic-bezier(.55,0,.25,1); }
+    .work-index-content a::after { transition: opacity var(--row-duration); }
+    .work-preview {
+      transform: translate(-50%, -50%) scale(.97);
+      transition: opacity var(--row-duration) ease-in-out, transform var(--row-duration) ease-in-out;
+    }
+    .work-index-content a:is(:hover, :focus-visible, [data-trailing]) .work-preview {
+      transform: translate(-50%, -50%) scale(1);
+      transition-timing-function: ease-out;
+    }
+  }
 }
 @media (min-width: 768px) {
   .project-card {

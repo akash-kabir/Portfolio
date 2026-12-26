@@ -1,3 +1,4 @@
+import { RouteLink } from "./RouteLink";
 import { site } from "../data/site";
 
 export function Intro({ open, preload }: { open: () => void; preload: () => void }) {
@@ -14,12 +15,8 @@ export function Intro({ open, preload }: { open: () => void; preload: () => void
           ))}
         </p>
         <div className="intro-links">
-          <a href={site.aboutUrl} data-face="(^o^)" onPointerEnter={preload} onFocus={preload}
-            onClick={event => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              open();
-            }}>Get to know more about me →</a>
+          <RouteLink href={site.aboutUrl} data-face="(^o^)" onPointerEnter={preload} onFocus={preload}
+            navigate={open}>Get to know more about me →</RouteLink>
         </div>
       </div></div>
     </section>

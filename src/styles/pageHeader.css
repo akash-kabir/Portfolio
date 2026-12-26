@@ -1,0 +1,147 @@
+@font-face {
+  font-family: "Menu Geist";
+  src: url("@fontsource/geist/files/geist-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+.page-nav {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  height: var(--bar);
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 15px/1 "Project Geist", Geist, sans-serif;
+  letter-spacing: -.035em;
+  pointer-events: none;
+  color: white;
+  mix-blend-mode: difference;
+}
+/* The inverse of the blue contact sky has too little contrast for small text. */
+.page-nav[data-current="contact"] {
+  mix-blend-mode: normal;
+  text-shadow: 0 1px 2px #33235a;
+}
+.page-nav > nav {
+  display: flex;
+  gap: .4em;
+  font: 400 15px/1 Geist, sans-serif;
+}
+.page-nav > nav a[aria-current] {
+  font-family: "Menu Geist", Geist, sans-serif;
+  font-weight: 800;
+}
+.page-nav nav a { display: flex; align-items: center; }
+.page-nav :is(button, a) {
+  min-height: 44px;
+  pointer-events: auto;
+  letter-spacing: inherit;
+}
+.page-nav > button { display: none; min-width: 44px; margin-left: auto; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .page-nav[data-current="contact"] > nav .split-roll { filter: drop-shadow(0 1px 2px #33235a); }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .page-nav > nav a:hover { text-decoration: underline; text-underline-offset: .25em; }
+}
+@media (max-width: 767px) {
+  .page-nav > nav { display: none; }
+  .page-nav > button { display: block; }
+}
+:is(#about, .work-index):has(.page-menu[open]) { overflow: hidden; }
+.page-menu {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--large-height);
+  max-height: none;
+  background: transparent;
+  color: #fffaf1;
+  text-shadow: none;
+  pointer-events: auto;
+  overflow: hidden;
+  touch-action: none;
+  transition: display .48s allow-discrete, overlay .48s allow-discrete;
+}
+.page-menu::backdrop { background: transparent; }
+.menu-shutter {
+  position: absolute;
+  inset: 0;
+  background: var(--sky-top);
+  transform: translateY(-100%);
+  transition: transform .48s cubic-bezier(.76, 0, .24, 1);
+}
+.menu-shutter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/grain.webp") repeat;
+  opacity: .14;
+}
+.menu-head {
+  position: absolute;
+  inset: 0 var(--gutter) auto;
+  height: var(--bar);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  opacity: 0;
+  transition: opacity .14s;
+}
+.page-menu nav {
+  position: relative;
+  height: var(--small-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(.048 * var(--small-height));
+  pointer-events: none;
+}
+.page-menu nav a {
+  position: relative;
+  font: 800 min(16vw, .094 * var(--small-height)) / 1 "Menu Geist", Geist, sans-serif;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(.55em);
+  transition: opacity .14s, transform .22s;
+}
+.page-menu nav small {
+  position: absolute;
+  right: calc(100% + .35em);
+  top: .6em;
+  font-size: clamp(10px, 2.85vw, 14px);
+  text-transform: lowercase;
+  letter-spacing: -.035em;
+}
+.page-menu nav a:nth-child(2) small {
+  right: auto;
+  left: calc(100% + .35em);
+}
+.page-menu[open] .menu-shutter { transform: translateY(0); }
+.page-menu[open] .menu-head { opacity: 1; transition-delay: .15s; }
+.page-menu[open] nav a {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity .3s, transform .48s cubic-bezier(.2,.8,.2,1);
+  transition-delay: var(--enter, .24s);
+}
+.page-menu nav a:nth-child(2) { --enter: .30s; }
+.page-menu nav a:nth-child(3) { --enter: .36s; }
+.page-menu nav a:nth-child(4) { --enter: .42s; }
+@starting-style {
+  .page-menu[open] .menu-shutter { transform: translateY(-100%); }
+  .page-menu[open] .menu-head { opacity: 0; }
+  .page-menu[open] nav a { opacity: 0; transform: translateY(.55em); }
+}
+:is(#about, .work-index) .page-nav :is(button, a):focus-visible { outline-color: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .page-menu, .page-menu * { transition: none !important; }
+}

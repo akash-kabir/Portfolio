@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { coverDimensions, type Project } from "../data/projects";
 import { ProjectGallery } from "./ProjectGallery";
+import { RouteLink } from "./RouteLink";
+import { SplitRoll } from "./SplitRoll";
 import { mountProjectSkew } from "../lib/projectSkew";
 
 function projectInfo(p: Project) {
@@ -69,7 +71,7 @@ function observeLayout(dialog: HTMLDialogElement) {
   const images = dialog.querySelector<HTMLElement>(".project-images")!;
   const details = dialog.querySelector<HTMLElement>(".project-details")!;
   const page = details.parentElement!;
-  const eyebrow = bar.querySelector("span")!;
+  const allWork = bar.querySelector("a")!;
   const title = details.querySelector("h1")!;
   const cap = title.querySelector<HTMLElement>(".cap-marker")!;
   let width = 0;
@@ -84,7 +86,7 @@ function observeLayout(dialog: HTMLDialogElement) {
   }
   function measure() {
     // Reclaim the centered page's outer margin without shifting the gallery.
-    const offset = eyebrow.getBoundingClientRect().left - page.getBoundingClientRect().left;
+    const offset = allWork.getBoundingClientRect().left - page.getBoundingClientRect().left;
     details.style.marginLeft = Math.min(0, offset) + "px";
     const available = details.getBoundingClientRect().width;
     if (!available) return;
@@ -112,9 +114,11 @@ function observeLayout(dialog: HTMLDialogElement) {
 
 export function ProjectOverlay({
   p,
+  showAll,
   close,
 }: {
   p: Project;
+  showAll: () => void;
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -136,6 +140,7 @@ export function ProjectOverlay({
   return (
     <dialog
       ref={ref}
+      id="project-overlay"
       data-lenis-prevent
       className="overlay"
       aria-labelledby="project-title"
@@ -146,9 +151,11 @@ export function ProjectOverlay({
     >
       <div className="overlay-content">
         <header className="overlay-head">
-          <span>SELECTED WORK / {p.year}</span>
-          <button autoFocus onClick={close}>
-            Close ×
+          <RouteLink href="/work" navigate={showAll} aria-label="All Work">
+            <SplitRoll text="All Work" />
+          </RouteLink>
+          <button autoFocus onClick={close} aria-label="Close">
+            <SplitRoll text="Close ×" />
           </button>
         </header>
         <article className="project-page" aria-labelledby="project-title">

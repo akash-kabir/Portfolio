@@ -2,6 +2,7 @@ import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, ty
 import Lenis from "lenis";
 import gsap from "gsap";
 import signature from "./assets/kabir-signature.svg?raw";
+import { PageHeader, type Destination } from "./components/PageHeader";
 import { TechStack } from "./components/TechStack";
 import { site } from "./data/site";
 import { setFace } from "./components/Cursor";
@@ -14,14 +15,6 @@ import "./styles/about.css";
 
 const { name, greeting, intro, portrait, proficiency, interests } = site.about;
 const SHOW_SIGNATURE = false;
-const destinations = {
-  home: { title: "Home", note: "start" },
-  about: { title: "About", note: "story" },
-  work: { title: "Work", note: "selected" },
-  contact: { title: "Contact", note: "hello" },
-};
-type Destination = keyof typeof destinations;
-
 const MIN_SINGLE_LINE_SIZE = 88;
 
 function fitName(heading: HTMLElement) {
@@ -46,9 +39,9 @@ function fitName(heading: HTMLElement) {
   }
 }
 
-export type AboutHandle = { start(): void; stop(): void; reset(): void };
+export type AboutHandle = { start(): void; stop(): void; reset(y?: number): void };
 
-export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "home" | "work") => void }) {
+export function About({ ref, navigatePage }: { ref: Ref<AboutHandle>; navigatePage: (panel: Destination) => void }) {
   const scroller = useRef<HTMLElement>(null);
   const interestList = useRef<HTMLUListElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
@@ -93,9 +86,9 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
       menu.current?.close();
       scroll.current?.stop();
     },
-    reset() {
-      scroller.current!.scrollTop = 0;
-      scroll.current?.scrollTo(0, { immediate: true, force: true });
+    reset(y = 0) {
+      scroller.current!.scrollTop = y;
+      scroll.current?.scrollTo(y, { immediate: true, force: true });
     },
   }));
 
@@ -112,8 +105,6 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     let frameTop = 0, frameHeight = 1, lastShift = 0;
     const rows = Array.from(content.querySelectorAll<HTMLElement>("[data-rise]"));
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    const desktop = matchMedia("(min-width: 768px)");
-    const closeMenu = () => menu.current?.close();
     let start = 0, distance = 1, last = -1, zone = -1;
     let observer: IntersectionObserver | undefined;
     let mounted = true;
@@ -219,7 +210,6 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
     pageResize.observe(content.querySelector(".about-page")!);
     window.addEventListener(layoutEvent, measure);
     reduce.addEventListener("change", configure);
-    desktop.addEventListener("change", closeMenu);
     void document.fonts.ready.then(() => {
       if (mounted) { measure(); progress.resize(); }
     });
@@ -229,7 +219,6 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
       pageResize.disconnect();
       window.removeEventListener(layoutEvent, measure);
       reduce.removeEventListener("change", configure);
-      desktop.removeEventListener("change", closeMenu);
       disconnect();
     };
   }, [progress]);
@@ -243,27 +232,15 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
   }
 
   function navigate(to: Destination) {
-    menu.current?.close();
+    if (to === "about" && scroller.current!.scrollTop <= 1) return navigatePage(to);
     if (to === "home" || to === "work") {
       setCurrent(to);
-      return close(to);
+      return navigatePage(to);
     }
+    if (to === "about" && location.hash === "#contact")
+      history.replaceState(history.state, "", location.pathname + location.search);
     scroll.current?.start();
     scrollToEdge(to === "contact");
-  }
-
-  function links(mobile: boolean) {
-    const order: Destination[] = mobile ? ["home", "work", "about", "contact"] : ["home", "about", "work", "contact"];
-    return <nav aria-label="Main">
-      {order.map((to, index) => (
-        <button key={to} type="button" onClick={() => navigate(to)}
-          aria-current={current === to ? "location" : undefined}>
-          {mobile && current === to && <small aria-hidden="true">{destinations[to].note}</small>}
-          {destinations[to].title}
-          {!mobile && index < order.length - 1 && <span aria-hidden="true">,</span>}
-        </button>
-      ))}
-    </nav>;
   }
 
   return <main id="about" ref={scroller} data-lenis-prevent
@@ -274,33 +251,13 @@ export function About({ ref, close }: { ref: Ref<AboutHandle>; close: (panel: "h
       cursor();
     }}>
     <div className="about-content">
-      <header className="about-nav" data-current={current}>
-        {links(false)}
-        <button type="button" aria-haspopup="dialog" aria-controls="about-menu" onClick={() => {
-          scroll.current?.stop();
-          menu.current!.showModal();
-          setTheme("#0a8fd8");
-        }}>Menu</button>
-        <dialog id="about-menu" ref={menu} aria-label="Menu"
-          onKeyDown={event => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            event.currentTarget.close();
-          }}
-          onClose={() => {
-            if (!active.current || menu.current?.open) return;
-            scroll.current?.start();
-            setTheme(views.c >= .55 ? "#5d74cb" : "#f7f7f7");
-          }}>
-          <div className="about-shutter" />
-          <div className="menu-head">
-            <span>{name}</span>
-            <button type="button" onClick={() => menu.current!.close()}>Close</button>
-          </div>
-          {links(true)}
-        </dialog>
-      </header>
+      <PageHeader page="about" current={current} menu={menu} navigate={navigate}
+        onMenuOpen={() => scroll.current?.stop()}
+        onMenuClose={() => {
+          if (!active.current) return;
+          scroll.current?.start();
+          setTheme(views.c >= .55 ? "#5d74cb" : "#f7f7f7");
+        }} />
       <div className="about-page">
         <section className="about-landing" aria-labelledby="about-name">
           <h1 id="about-name" aria-label={name} tabIndex={-1}>

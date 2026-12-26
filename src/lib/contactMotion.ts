@@ -1,61 +1,29 @@
-import { packCards, parallaxX } from "./workLayout";
 import { bakeClouds, skyLuminance } from "./bakeContact";
 import { layoutEvent, viewport } from "./viewport";
 
-export const CONTACT_START_AT_CONTENT_RIGHT = .38;
-export const CONTACT_SCROLL_LEN_VW = 1.15;
+// Start as the work link passes the center. Measure the wipe in gallery
+// travel so it follows the link at the same distance on both scroll axes.
+const WORK_CONTACT_START = .80;
+const WORK_CONTACT_TRAVEL = 1.55;
 // On About, begin while the last interest is readable. Give the wipe enough
 // travel to keep its leading edge clear of the text as both move upwards.
 export const CONTACT_START_AT_CONTENT_BOTTOM = .70;
 export const ABOUT_CONTACT_SCROLL_LENGTH = 1.5;
 const CLEAR_AT = -.02;
 
-// Match the gallery's card positions and account for caption widths.
-export function contactRun(work: HTMLElement, vertical: boolean, scrollPerWidth: number) {
+// On both axes the work link is the last content before the contact wipe.
+export function contactRun(work: HTMLElement, vertical: boolean, scrollPerScreen: number) {
   const L = vertical ? viewport.h : viewport.w;
-  const elements = Array.from(work.querySelectorAll<HTMLElement>(".project-card"));
-  const rects = vertical ? [] : packCards(elements.length, L, viewport.h).rects;
-  const extents: number[] = [];
-  let bottom = 0;
-  for (let i = 0; i < elements.length; i++) {
-    const el = elements[i], caption = el.querySelector<HTMLElement>(".caption")!;
-    if (vertical) {
-      bottom = Math.max(bottom, el.getBoundingClientRect().bottom + scrollY,
-        caption.getBoundingClientRect().bottom + scrollY);
-    } else {
-      const r = rects[i];
-      extents.push(caption.scrollWidth > Math.ceil(r.w) ? caption.scrollWidth : r.w);
-    }
-  }
-  function edgeAt(pan: number) {
-    if (vertical) return bottom - pan;
-    let right = -Infinity;
-    for (let i = 0; i < rects.length; i++) {
-      const r = rects[i], left = L + r.x - pan;
-      right = Math.max(right, left + extents[i] + parallaxX(left, r.w, r.parallax, L));
-    }
-    return right;
-  }
-  function crossing(fraction: number) {
-    if (vertical) return bottom - fraction * L;
-    if (!rects.length) return L;
-    // All screen edges decrease monotonically, even with bounded parallax.
-    let lo = 0, hi = edgeAt(0) + L;
-    for (let i = 0; i < 32; i++) {
-      const mid = (lo + hi) / 2;
-      if (edgeAt(mid) > fraction * L) lo = mid;
-      else hi = mid;
-    }
-    return hi;
-  }
-  const start = crossing(CONTACT_START_AT_CONTENT_RIGHT);
-  const stop = crossing(CLEAR_AT);
-  const length = CONTACT_SCROLL_LEN_VW * L;
+  const end = vertical ? work.offsetTop + work.offsetHeight : L + work.offsetWidth;
+  const edgeAt = (pan: number) => end - pan;
+  const start = end - WORK_CONTACT_START * L;
+  const stop = end - CLEAR_AT * L;
+  const length = WORK_CONTACT_TRAVEL * scrollPerScreen;
   if (import.meta.env.DEV) {
     let minimum = Infinity;
     for (let i = 0; i < 40; i++) {
       const c = i / 39;
-      const edge = edgeAt(Math.min(stop, start + c * length * L / scrollPerWidth));
+      const edge = edgeAt(Math.min(stop, start + c * length * L / scrollPerScreen));
       if (edge <= 0) continue;
       const gap = frontAt(c) - edge/L;
       minimum = Math.min(minimum, gap);
@@ -137,7 +105,7 @@ export function contactMotion(section: HTMLElement, vertical: boolean, reduce: b
     const a = RADIUS * L * growth, b = CROSS / CORE * W * growth;
     // Roll the first 2% into view only as the work edge reaches the start.
     const lead = !c && !reduce ? Math.min(.03*L,
-      Math.max(0, state.contentRight - (about ? CONTACT_START_AT_CONTENT_BOTTOM : CONTACT_START_AT_CONTENT_RIGHT)*L)) : 0;
+      Math.max(0, state.contentRight - (about ? CONTACT_START_AT_CONTENT_BOTTOM : WORK_CONTACT_START)*L)) : 0;
     const front = frontAt(t)*L + lead;
     const center = front + a;
     const sx = (vertical ? b : a) / (viewport.isTouch ? viewport.w / 2 : 512);

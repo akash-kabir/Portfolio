@@ -206,7 +206,7 @@ function Field({ maps }: { maps: Texture[] }) {
       if (
         disposed || views.paused ||
         document.hidden ||
-        document.body.dataset.covered === "true"
+        (document.body.dataset.covered === "true" && skyState.dive === 0)
       )
         return;
       const active =

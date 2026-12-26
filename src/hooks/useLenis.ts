@@ -6,6 +6,7 @@ import { NORMALIZE_SCROLL_ON_TOUCH } from "../data/site";
 import { startup, warmupState } from "../lib/warmup";
 import { MOBILE_WORK_INSET, WORK_START_AT_PEEL, workArrival, workMotion } from "../lib/workMotion";
 import { skyState } from "../lib/skyState";
+import type { Panel } from "../lib/routes";
 import { useLayoutEffect, useRef } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
@@ -26,7 +27,8 @@ export const weights = {
   peel: 0.68,
   peelFinish: 0.42,
 };
-export const panels = ["home", "intro", "selected", "work", "contact"];
+// More is a stop inside the work section, not a separate scroll scene.
+const panels = ["home", "intro", "selected", "work", "contact"] as const;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 // At the marked S/P pose the first card has crossed 32% of the viewport.
@@ -39,7 +41,7 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
   const settle = useRef(() => {});
   const workCards = useRef<ReturnType<typeof workMotion> | null>(null);
   const engine = useRef<Lenis | null>(null);
-  const destinations = useRef<((index: number) => number) | null>(null);
+  const destinations = useRef<((panel: Panel) => number) | null>(null);
   useLayoutEffect(() => {
     const mm = gsap.matchMedia();
     mm.add(
@@ -55,6 +57,7 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
         const track = document.querySelector<HTMLElement>(".track")!;
         const sections = panels.map((id) => document.getElementById(id)!);
         const [, intro, , work] = sections;
+        const more = work.querySelector<HTMLElement>(".work-more")!;
         sections[4] = document.getElementById("contact-space")!;
         const title = document.querySelector<HTMLElement>(".title-panel")!;
         const paper = document.querySelector<HTMLElement>(".paper-reveal")!;
@@ -297,17 +300,16 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
           window.addEventListener("resize", resize);
           // Land with a 4vw gutter so the first caption is fully in view.
           master.addLabel("workStart", master.labels.workPan - .04 * secondsPerWidth);
-          const stops = ["hero", "paperReveal", "titleBloom", "workStart"];
-          destinations.current = (index) => {
-            if (index === 2 && !reduce) return edge;
+          const stops = { home: "hero", intro: "paperReveal", selected: "titleBloom", work: "workStart" };
+          destinations.current = (panel) => {
+            if (panel === "selected" && !reduce) return edge;
             const trigger = master.scrollTrigger!;
-            const fraction =
-              index === 4
-                ? 1
-                : (master.labels[stops[index]] +
-                    (index === 2 ? 0.004 : 0)) /
-                  master.duration();
-            return trigger.start + (trigger.end - trigger.start) * fraction;
+            if (panel === "contact") return trigger.end;
+            // At workPan the left edge of the gallery meets the viewport.
+            const time = panel === "more"
+              ? master.labels.workPan + secondsPerWidth * ((more.offsetLeft + more.offsetWidth / 2) / width - .5)
+              : master.labels[stops[panel]] + (panel === "selected" ? .004 : 0);
+            return trigger.start + (trigger.end - trigger.start) * time / master.duration();
           };
           function measureHandoff() {
             const trigger = master.scrollTrigger!;
@@ -420,8 +422,12 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
             observer = new ResizeObserver(() => { readBounds(); update(); });
             sections.forEach(el => observer!.observe(el));
           }
-          destinations.current = (i) => i === 4 ? endY + toolbarInset()
-            : i === 2 ? edge + toolbarInset() : sections[i].offsetTop;
+          destinations.current = (panel) => {
+            if (panel === "contact") return endY + toolbarInset();
+            if (panel === "selected") return edge + toolbarInset();
+            if (panel === "more") return work.offsetTop + more.offsetTop + (more.offsetHeight - innerHeight) / 2;
+            return sections[panels.indexOf(panel)].offsetTop;
+          };
           settle.current = update;
           window.addEventListener("scroll", update, { passive: true });
           update();
@@ -450,13 +456,13 @@ export function useLenis(onProgress: (value: number) => void, wipe: ReturnType<t
     );
     return () => mm.revert();
   }, [onProgress, wipe]);
-  function go(index: number, immediate = false) {
-    const to = destinations.current?.(index);
+  function go(panel: Panel, immediate = false) {
+    const to = destinations.current?.(panel);
     if (to !== undefined)
       engine.current?.scrollTo(to, {
         userData: { navigation: true },
-        duration: index === 0 ? 1.6 + clamp(scrollY / Math.max(1, engine.current.limit)) : 1.05,
-        easing: index === 0 ? gsap.parseEase("expo.inOut") : undefined,
+        duration: panel === "home" ? 1.6 + clamp(scrollY / Math.max(1, engine.current.limit)) : 1.05,
+        easing: panel === "home" ? gsap.parseEase("expo.inOut") : undefined,
         force: true,
         immediate:
           immediate || matchMedia("(prefers-reduced-motion:reduce)").matches,

@@ -1,5 +1,5 @@
 export type View = "home" | "about";
-export const directAbout = location.hash === "#about";
+export const directAbout = document.documentElement.classList.contains("direct-about");
 export const views = {
   view: (directAbout ? "about" : "home") as View,
   phase: "idle" as "idle" | "entering" | "leaving",

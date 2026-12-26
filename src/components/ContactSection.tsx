@@ -4,14 +4,7 @@ import { bakeContact } from "../lib/bakeContact";
 import { idle, prepareContact } from "../lib/warmup";
 import { viewport } from "../lib/viewport";
 import { contact } from "../data/site";
-
-function SplitRoll({ text }: { text: string }) {
-  return <span className="contact-roll" aria-hidden="true">
-    {Array.from(text, (letter, i) =>
-      <span key={i} style={{ animationDelay: i * 7 + "ms" }}>{letter}</span>
-    )}
-  </span>;
-}
+import { SplitRoll } from "./SplitRoll";
 
 function Arrow({ kind }: { kind: "copy" | "external" | "top" | "download" }) {
   return (

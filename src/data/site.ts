@@ -13,7 +13,7 @@ export const contact = {
 
 export const site = {
   projectTitle: ["Selected", "Project"] as const,
-  aboutUrl: "#about",
+  aboutUrl: "/about",
   about: {
     resumeUrl: "/Mirza-Akash-Kabir-Resume.pdf",
     eyebrow: "About / 2026",

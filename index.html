@@ -6,12 +6,11 @@
       // Decide before first paint so a refresh never flashes the counter.
       history.scrollRestoration = "manual";
       const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
-      const directAbout = location.hash === "#about";
-      if (reload && location.hash && !directAbout) {
-        history.replaceState(history.state, "", location.pathname + location.search);
-      }
-      let skipLoader = reload || directAbout;
+      const directAbout = /^\/about\/?$/.test(location.pathname) || (location.pathname === "/" && location.hash === "#about");
+      const directWork = /^\/work(?:\/|$)/.test(location.pathname);
+      let skipLoader = reload || directAbout || directWork;
       if (directAbout) document.documentElement.classList.add("direct-about");
+      else if (directWork) document.documentElement.classList.add("direct-work");
       else {
         const hint = document.createElement("link");
         Object.assign(hint, { rel: "preload", as: "image", href: "/sky.webp" });
@@ -68,7 +67,8 @@
       .warming body {
         background: #0a8fd8;
       }
-      .direct-about.warming, .direct-about.warming body { background: #f7f7f7; }
+      .direct-work.warming #root { visibility: hidden; }
+      .direct-work.warming, .direct-work.warming body, .direct-about.warming, .direct-about.warming body { background: #f7f7f7; }
       .preloader {
         position: fixed;
         inset: 0;

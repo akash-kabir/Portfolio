@@ -65,7 +65,7 @@ function follow(value: number, target: number, factor: number) {
 export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean) {
   const gallery = work.querySelector<HTMLElement>(".gallery")!;
   const cards = Array.from(gallery.querySelectorAll<HTMLElement>(".project-card"), makeCard);
-  let vw = 0, vh = 0, trackWidth = 0, dpr = 1;
+  let vw = 0, vh = 0, dpr = 1;
   let report: ReturnType<typeof assertPacking> | undefined;
   let lastScroll = NaN, mobileEnd = 0, dirty = true, shown = false, painted = false;
   let hovered: Card | undefined, selected: Card | undefined;
@@ -139,8 +139,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
     dirty = true;
     if (desktop) {
       const packed = packCards(cards.length, vw, vh);
-      trackWidth = packed.trackWidth;
-      work.style.setProperty("--track-width", trackWidth + "px");
+      work.style.setProperty("--track-width", packed.trackWidth + "px");
       for (let i = 0; i < cards.length; i++) {
         const card = cards[i], rect = packed.rects[i];
         card.left = rect.x;
@@ -388,7 +387,7 @@ export function workMotion(work: HTMLElement, desktop: boolean, reduce: boolean)
   }
   return {
     layout, tick, check, dispose, overlay, snapshot,
-    get trackWidth() { return trackWidth; },
+    get trackWidth() { return work.offsetWidth; },
     get firstCardLeft() { return cards[0]?.left ?? 0; },
   };
 }

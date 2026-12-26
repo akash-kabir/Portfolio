@@ -1,7 +1,7 @@
 export const PLAY_STORE_URL = ""; // paste the Play Store link here
 export const STUDIO_URL = ""; // paste the Kiazzen Studio page here when it is live
 
-if (import.meta.env.DEV && !PLAY_STORE_URL.trim()) {
+if (import.meta.env?.DEV && !PLAY_STORE_URL.trim()) {
   console.info("EduMate: paste the Google Play URL into PLAY_STORE_URL in projects.ts.");
 }
 
@@ -35,7 +35,8 @@ export type Project = {
   title: string;
   slug: string;
   year: string;
-  role: string;
+  category: "Application" | "Website" | "Projects";
+  role?: string;
   stack: string[];
   cover: string;
   coverAlt?: string;
@@ -51,7 +52,8 @@ export type Project = {
 // Intrinsic dimensions for the overlay, independent of work-card cropping.
 export const coverDimensions: Record<string, { width: number; height: number }> = {
   "/projects/edumate.webp": { width: 2048, height: 1536 },
-  "/work-1.webp": { width: 800, height: 600 },
+  "/projects/portfolio.webp": { width: 1440, height: 900 },
+  "/projects/sayso-app.png": { width: 1449, height: 1085 },
   "/work-2.webp": { width: 800, height: 600 },
   "/work-3.webp": { width: 800, height: 600 },
 };
@@ -62,11 +64,12 @@ export const projects: Project[] = [
   {
     title: "EduMate",
     slug: "edumate",
-    year: "2026",
+    year: "2025",
+    category: "Application",
     role: "Designed and built solo",
     stack: ["Flutter", "Node.js", "MongoDB", "Firebase", "Mapbox"],
     meta: [
-      { label: "Year", value: "2026" },
+      { label: "Year", value: "2025" },
       { label: "Studio", value: "Kiazzen Studio" },
       { label: "Platforms", value: "Android, iOS" },
       { label: "Stack", value: "Flutter, Node.js, MongoDB, Firebase, Mapbox" },
@@ -122,23 +125,23 @@ export const projects: Project[] = [
     ],
   },
   {
-    title: "Index",
-    slug: "index",
+    title: "SaySo App",
+    slug: "sayso-app",
     year: "2026",
+    category: "Application",
     role: "Full-stack engineering",
-    stack: ["Node.js", "PostgreSQL"],
-    cover: "/work-1.webp",
+    stack: ["Flutter", "Go", "PostgreSQL", "WebSockets"],
+    cover: "/projects/sayso-app.png",
+    coverAlt: "A woman in blue sunglasses holding a phone with the SaySo logo",
     aspect: "4/3",
-    links: [
-      { label: "Live project", url: "https://example.com/" },
-      { label: "GitHub", url: "https://github.com/" },
-    ],
-    description: "A searchable index for organizing a personal collection.",
+    links: [],
+    description: "SaySo is a real-time chat app built with Flutter and a Go backend.",
   },
   {
     title: "Form Study",
     slug: "form-study",
     year: "2026",
+    category: "Projects",
     role: "Graphics engineering",
     stack: ["Three.js", "WebGL"],
     cover: "/work-2.webp",
@@ -153,6 +156,7 @@ export const projects: Project[] = [
     title: "Field Notes",
     slug: "field-notes",
     year: "2026",
+    category: "Projects",
     role: "Design engineering",
     stack: ["React", "Vite"],
     cover: "/work-3.webp",
@@ -164,3 +168,43 @@ export const projects: Project[] = [
     description: "A quiet place to collect observations and ideas.",
   },
 ];
+
+// The homepage features selected projects. The full archive can grow independently.
+export const allProjects: Project[] = [
+  ...projects.slice(0, 3),
+  {
+    title: "Kiazzen Studio",
+    slug: "kiazzen-studio",
+    year: "2026",
+    category: "Website",
+    stack: [],
+    cover: "/work-0.webp",
+    links: [],
+    description: "",
+  },
+  ...projects.slice(3),
+  {
+    title: "Personal Portfolio",
+    slug: "portfolio",
+    year: "2026",
+    category: "Website",
+    role: "Design and development",
+    stack: ["React", "TypeScript", "Three.js", "GSAP", "Lenis"],
+    cover: "/projects/portfolio.webp",
+    coverAlt: "Mirza Akash Kabir’s portfolio homepage against a blue sky with clouds",
+    links: [],
+    description: "My personal portfolio brings together my projects, interests, and the tools I use. Scroll through the clouds to explore selected work, or browse the full project list.",
+  },
+  {
+    title: "Pluck",
+    slug: "pluck",
+    year: "2026",
+    category: "Application",
+    stack: [],
+    cover: "/work-1.webp",
+    links: [],
+    description: "",
+  },
+];
+
+export const projectAliases: Record<string, string> = { index: "sayso-app" };

@@ -106,7 +106,7 @@ export function ProjectGallery({ images }: { images: (GalleryImage | GalleryPhon
     return () => {
       observer.disconnect();
       gsap.killTweensOf(items);
-      if (cursor?.parentElement === dialog) parent?.append(cursor);
+      if (cursor && dialog.contains(cursor)) parent?.append(cursor);
     };
   }, []);
 

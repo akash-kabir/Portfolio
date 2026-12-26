@@ -1,3 +1,5 @@
+import { RouteLink } from "./RouteLink";
+import { projectUrl } from "../lib/routes";
 import type { CSSProperties } from "react";
 import type { Project } from "../data/projects";
 export function ProjectCard({
@@ -22,13 +24,13 @@ export function ProjectCard({
     "--aspect": aspect,
   } as CSSProperties;
   return (
-    <button
-      type="button"
+    <RouteLink
+      href={projectUrl(project)}
       className="project-card"
       style={style}
       data-slug={project.slug}
       data-face="(^o^)"
-      onClick={() => open(project)}
+      navigate={() => open(project)}
     >
       <span className="project-frame">
         <img
@@ -44,6 +46,6 @@ export function ProjectCard({
         <span>{String(index + 1).padStart(2, "0")}.</span>
       </span>
       <span className="project-preview" aria-hidden="true">{project.description}</span>
-    </button>
+    </RouteLink>
   );
 }
